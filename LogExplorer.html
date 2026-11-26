@@ -8036,7 +8036,7 @@
                 return null;
             }
 
-            function addLineRegexCandidates(candidates, stage, row, col, regex, type, precedence, matchGroup) {
+            function addLineRegexCandidates(candidates, stage, row, col, regex, type, precedence, matchGroup, trimEnd) {
                 const line = getStageLine(stage, row);
                 const lineStart = ensureStageIndex(stage).lineStarts[row];
                 regex.lastIndex = 0;
@@ -8052,11 +8052,71 @@
                     }
                     const groupOffset = matchGroup ? match[0].indexOf(groupText) : 0;
                     const start = match.index + groupOffset;
-                    const end = start + groupText.length;
+                    const end = trimEnd ? trimEnd(line, start, start + groupText.length) : start + groupText.length;
                     if (col >= start && col < end) {
                         candidates.push({ start: lineStart + start, end: lineStart + end, type, precedence });
                     }
                 }
+            }
+
+            // Sentence punctuation after a path or URL ("…\file.cfg, section …") is not part of it.
+            // Closing brackets are dropped only when unbalanced, so "Program Files (x86)" stays whole.
+            function trimTrailingPunctuation(line, start, end) {
+                while (end > start) {
+                    const char = line[end - 1];
+                    if (".,;:!?".includes(char)) {
+                        if (char === "." && /(?:^|[\\/])\.{1,2}$/.test(line.slice(start, end))) {
+                            break;
+                        }
+                        end--;
+                        continue;
+                    }
+                    const open = { ")": "(", "]": "[", "}": "{" }[char];
+                    if (!open) {
+                        break;
+                    }
+                    let balance = 0;
+                    for (let index = start; index < end; index++) {
+                        if (line[index] === open) {
+                            balance++;
+                        } else if (line[index] === char) {
+                            balance--;
+                        }
+                    }
+                    if (balance >= 0) {
+                        break;
+                    }
+                    end--;
+                }
+                return end;
+            }
+
+            // Rooted Windows-style paths (C:\, \\server\, \\?\, %VAR%\, ~\ and their forward-slash forms).
+            // Directory names may contain spaces because the following separator proves they are part
+            // of the path. A file name may contain spaces only when it ends with an extension and its
+            // later words do not start with a lowercase letter, so "System32 for kernel32.dll" stops
+            // after "System32" while "New Text Document.txt" stays whole.
+            function getPathPatterns() {
+                const name = String.raw`[^\s\\/:*?"<>|]`;
+                const nameNoDot = String.raw`[^\s\\/:*?"<>|.]`;
+                const wordEnd = String.raw`[^\s\\/:*?"<>|,;]`;
+                const fileWordEnd = String.raw`[^\s\\/:*?"<>|.,;]`;
+                const fileWordStart = String.raw`[^\s\\/:*?"<>|.,;a-z]`;
+                const spacedFileName = String.raw`${nameNoDot}*${fileWordEnd}(?: ${fileWordStart}(?:${nameNoDot}*${fileWordEnd})?)* ${fileWordStart}${name}*\.[A-Za-z][A-Za-z0-9]{0,7}(?=$|[\s.,;:!?)\]}"'<>|])`;
+                const styles = [
+                    {
+                        separator: String.raw`\\+`,
+                        roots: [String.raw`[A-Za-z]:\\+`, String.raw`\\\\[?.]\\(?:[A-Za-z]:\\)?`, String.raw`\\{2,}(?=${name})`, String.raw`%[A-Za-z_][\w()]*%\\+`, String.raw`~\\+`]
+                    },
+                    {
+                        separator: "/+",
+                        roots: ["(?<![A-Za-z0-9])[A-Za-z]:/+", String.raw`%[A-Za-z_][\w()]*%/+`, "~/+"]
+                    }
+                ];
+                return styles.map(({ separator, roots }) => new RegExp(
+                    `(?:${roots.join("|")})(?:(?:${name}*${wordEnd} )*${name}+${separator})*(?:${spacedFileName}|${name}+)?`,
+                    "g"
+                ));
             }
 
             function chooseGuidGroupRange(stage, point) {
@@ -8182,8 +8242,11 @@
                 addLineRegexCandidates(candidates, stage, point.row, point.col, /(^|[^A-Za-z0-9-])([A-Z0-9]{4,8}(?:-[A-Z0-9]{4,8}){2,})(?![A-Za-z0-9-])/ig, "guid-like", 3, 2);
                 addLineRegexCandidates(candidates, stage, point.row, point.col, /\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b/g, "ip", 3);
                 addLineRegexCandidates(candidates, stage, point.row, point.col, /\b\d+(?:\.\d+){2,}(?:[-+][A-Za-z0-9][A-Za-z0-9.-]*)?\b/g, "version", 3);
-                addLineRegexCandidates(candidates, stage, point.row, point.col, /\b(?:https?|ftp):\/\/[^\s"'<>]+/ig, "url", 3);
-                addLineRegexCandidates(candidates, stage, point.row, point.col, /(?:[A-Za-z]:\\[^\s"'<>|]+|\\\\[^\s"'<>|]+|(?:[\\/]|\.{1,2}[\\/])?[A-Za-z0-9_.-]+(?:[\\/][A-Za-z0-9_.-]+)+)/g, "path", 3);
+                addLineRegexCandidates(candidates, stage, point.row, point.col, /\b(?:https?|ftp):\/\/[^\s"'<>]+/ig, "url", 3, 0, trimTrailingPunctuation);
+                for (const pathRegex of getPathPatterns()) {
+                    addLineRegexCandidates(candidates, stage, point.row, point.col, pathRegex, "path", 3, 0, trimTrailingPunctuation);
+                }
+                addLineRegexCandidates(candidates, stage, point.row, point.col, /(?<![A-Za-z0-9_.-])(?:[\\/]|\.{1,2}[\\/])?[A-Za-z0-9_.-]+(?:[\\/][A-Za-z0-9_.-]+)+/g, "path", 3, 0, trimTrailingPunctuation);
                 addLineRegexCandidates(candidates, stage, point.row, point.col, /\b[A-Za-z_][A-Za-z0-9_]*(?:(?:::|\.)[A-Za-z_][A-Za-z0-9_]*)+\b/g, "nested-identifier", 3);
                 addLineRegexCandidates(candidates, stage, point.row, point.col, /\b\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}\b/g, "date", 3);
                 addLineRegexCandidates(candidates, stage, point.row, point.col, /\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/g, "date", 3);

@@ -48,3 +48,34 @@ test('unreadable inputs do not discard readable files or change their ordering',
   assert.deepEqual(Array.from(result.inputs,entry => entry && entry.name),['a',null,'c']);
   assert.match(result.unreadable[0],/\/b - Not readable/);
 });
+test('single-click selection takes whole paths with spaces and leaves trailing punctuation out', () => {
+  const names = ['chooseLineTokenRange','chooseDateTimeComponentRange','chooseGuidGroupRange','addLineRegexCandidates','trimTrailingPunctuation','getPathPatterns','textRangeLength'];
+  const scope = functions(file,names,{
+    getStageLine: (stage,row) => stage.lines[row],
+    ensureStageIndex: () => ({lineStarts:[0]})
+  });
+  const select = (line,word,preferMinimal = false) => {
+    const col = line.indexOf(word);
+    assert.notEqual(col,-1,word);
+    const range = scope.chooseLineTokenRange({lines:[line]},{row:0,col},preferMinimal);
+    return range && line.slice(range.start,range.end);
+  };
+  const eset = 'Name: ESET Security, Path: C:\\Program Files\\ESET\\ESET Security\\ekrn.exe, Time: 1';
+  for (const word of ['C:','Program','Files','ESET\\ESET','Security\\','ekrn']) assert.equal(select(eset,word),'C:\\Program Files\\ESET\\ESET Security\\ekrn.exe',word);
+  assert.equal(select(eset,'Time'),'Time');
+  assert.equal(select('Name: Windows Defender, Path: %ProgramFiles%\\Windows Defender\\MsMpEng.exe, Time','Defender\\'),'%ProgramFiles%\\Windows Defender\\MsMpEng.exe');
+  const setup = "SPGenerateCopyListFromConfigFile: Didn't find file list in C:\\$WINDOWS.~BT\\Sources\\SetupPlatform.cfg, section Footprint.Migration.amd64";
+  for (const word of ['$WINDOWS','Sources','SetupPlatform']) assert.equal(select(setup,word),'C:\\$WINDOWS.~BT\\Sources\\SetupPlatform.cfg',word);
+  assert.equal(select(setup,'Footprint'),'Footprint.Migration.amd64');
+  assert.equal(select('Saved C:\\Users\\me\\Desktop\\New Text Document.txt.','Text'),'C:\\Users\\me\\Desktop\\New Text Document.txt');
+  assert.equal(select('Scanning C:\\Windows\\System32 for kernel32.dll','System32'),'C:\\Windows\\System32');
+  assert.equal(select('(see C:\\Program Files (x86)\\App\\app.exe)','x86'),'C:\\Program Files (x86)\\App\\app.exe');
+  assert.equal(select('"path": "C:\\\\Program Files\\\\App\\\\x.log",','Files'),'C:\\\\Program Files\\\\App\\\\x.log');
+  assert.equal(select('Share \\\\server\\My Share\\file.txt; done','Share\\'),'\\\\server\\My Share\\file.txt');
+  assert.equal(select('Copy C:\\a\\b C:\\c\\d','b C'),'C:\\a\\b');
+  assert.equal(select('Config C:/Program Files/App/config.json;','App'),'C:/Program Files/App/config.json');
+  assert.equal(select('see logs/app.log.','logs'),'logs/app.log');
+  assert.equal(select('Visit https://example.com/a/b, then','example'),'https://example.com/a/b');
+  assert.equal(select('Docs https://en.wikipedia.org/wiki/Foo_(bar).','wiki/'),'https://en.wikipedia.org/wiki/Foo_(bar)');
+  assert.equal(select('Path: C:\\Program Files\\ESET\\ekrn.exe','Files',true),'Files');
+});
