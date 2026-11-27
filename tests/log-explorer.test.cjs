@@ -127,3 +127,8 @@ test('a quote ends a path and what is less certain is left to the next click', (
   assert.equal(select(list('C:'),'file065'),'C:\\folder\\file065.txt');
   assert.equal(select(list('\\\\server'),'file065'),'\\\\server\\folder\\file065.txt');
 });
+test('a space after < makes a comparison rather than a tag', () => {
+  const scope = functions(file,['isAngleTagContent']);
+  for (const content of ['input type=checkbox /','/div','div','!DOCTYPE html','?xml version="1.0"','!-- note --']) assert.equal(scope.isAngleTagContent(content),true,content);
+  for (const content of [' limit\nok=count ',' b and c ','']) assert.equal(scope.isAngleTagContent(content),false,content);
+});
