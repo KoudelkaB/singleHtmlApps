@@ -66,7 +66,7 @@
             transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
         }
 
-        button:hover {
+        button:where(:not(.lightbox-nav)):hover {
             transform: translateY(-1px);
             border-color: var(--line-strong);
         }
@@ -110,21 +110,19 @@
             gap: 1rem;
         }
 
-        .sidebar {
-            overflow: hidden;
-        }
-
+        .sidebar,
         .main-panel {
-            overflow: hidden;
+            overflow: auto;
         }
 
-        .sidebar > .card {
+        .sidebar > .card,
+        #topChromeCard {
             flex: 0 0 auto;
         }
 
         .sidebar > .sidebar-section:last-child {
             flex: 1 1 auto;
-            min-height: 0;
+            min-height: 16rem;
         }
 
         .card {
@@ -193,6 +191,7 @@
 
         .toolbar-group.toolbar-view-actions {
             margin-left: auto;
+            flex-wrap: wrap;
         }
 
         .toolbar-group.toolbar-view-actions button {
@@ -290,6 +289,34 @@
             margin: 0;
         }
 
+        .recent-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+        }
+
+        .recent-header button {
+            font-size: 0.82rem;
+            padding: 0.4rem 0.55rem;
+        }
+
+        body.directory-open .drop-zone:not(.drag-over),
+        body.directory-open .hero p,
+        body.directory-open .sidebar-note {
+            display: none;
+        }
+
+        body.directory-open .hero h1 {
+            font-size: 1.8rem;
+        }
+
+        body.directory-open .status-line {
+            font-size: 0.88rem;
+            gap: 0.4rem;
+        }
+
         .sidebar-note {
             margin: 0;
             color: var(--muted);
@@ -318,6 +345,10 @@
             gap: 0.35rem;
             min-height: 0;
             overflow: auto;
+        }
+
+        .recent-list {
+            max-height: 22dvh;
         }
 
         .recent-button,
@@ -365,9 +396,7 @@
         }
 
         .folder-meta,
-        .recent-meta,
-        .image-meta,
-        .group-meta {
+        .recent-meta {
             color: var(--muted);
             font-size: 0.85rem;
         }
@@ -389,7 +418,7 @@
             display: flex;
             flex-direction: column;
             flex: 1 1 auto;
-            min-height: 0;
+            min-height: min(24rem, 60dvh);
             overflow: hidden;
         }
 
@@ -472,11 +501,14 @@
 
         .folder-navigator {
             display: flex;
+            flex: 0 0 auto;
             flex-direction: column;
             gap: 0.75rem;
             padding: 0.85rem 1.1rem 1rem;
             border-bottom: 1px solid var(--line);
             background: rgba(255, 255, 255, 0.42);
+            max-height: 18dvh;
+            overflow: auto;
         }
 
         .folder-nav-bar,
@@ -511,6 +543,9 @@
         }
 
         .gallery-scroll {
+            position: relative;
+            overflow-anchor: none;
+            scrollbar-gutter: stable;
             flex: 1 1 auto;
             min-height: 0;
             overflow: auto;
@@ -525,39 +560,6 @@
             outline-offset: -2px;
         }
 
-        .group-card {
-            border: 1px solid var(--line);
-            border-radius: 16px;
-            background: rgba(255, 255, 255, 0.5);
-            padding: 0.9rem;
-        }
-
-        .group-head {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 0.6rem;
-            margin-bottom: 0.8rem;
-        }
-
-        .group-head h3 {
-            margin: 0;
-            font-size: 1rem;
-        }
-
-        .image-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--preview-width)), 1fr));
-            gap: 0.85rem;
-            align-items: start;
-        }
-
-        .image-grid[data-zoom-mode="percent"] {
-            display: flex;
-            flex-wrap: wrap;
-        }
-
         .image-card {
             display: flex;
             flex-direction: column;
@@ -570,6 +572,7 @@
 
         .virtual-grid {
             position: relative;
+            flex: 0 0 auto;
             width: 100%;
             min-height: 1px;
         }
@@ -578,12 +581,6 @@
             position: absolute;
             margin: 0;
             overflow: visible;
-        }
-
-        .image-grid[data-zoom-mode="percent"] .image-card {
-            flex: 0 0 auto;
-            width: max-content;
-            max-width: none;
         }
 
         .image-frame {
@@ -639,13 +636,17 @@
         .image-card[data-zoom-mode="percent"] .image-frame {
             width: calc(var(--intrinsic-width, 200) * var(--image-scale) * 1px / 100 + 0.7rem);
             height: calc(var(--intrinsic-height, 150) * var(--image-scale) * 1px / 100 + 0.7rem);
+            min-width: calc(32px + 0.7rem);
+            min-height: calc(32px + 0.7rem);
+            max-width: 100%;
             justify-content: flex-start;
             align-items: flex-start;
             padding: 0.35rem;
-            overflow: hidden;
+            overflow: auto;
         }
 
         .image-card[data-zoom-mode="percent"] .image-frame img {
+            flex: none;
             max-width: none;
             max-height: none;
             width: calc(var(--intrinsic-width, 200) * var(--image-scale) * 1px / 100);
@@ -681,17 +682,6 @@
             flex: 0 0 auto;
             flex-wrap: nowrap;
             align-items: center;
-        }
-
-        .image-meta {
-            flex: 1 1 auto;
-            min-width: 0;
-            color: var(--muted);
-            font-size: 0.8rem;
-            white-space: nowrap;
-            text-overflow: ellipsis;
-            overflow: hidden;
-            min-height: 0;
         }
 
         .virtual-image-card .image-actions {
@@ -743,8 +733,8 @@
             gap: 0.75rem;
         }
 
-        body.gallery-expanded .sidebar {
-            display: none !important;
+        body.gallery-expanded:not(.narrow-layout) .sidebar {
+            display: none;
         }
 
         body.gallery-expanded .main-panel {
@@ -961,10 +951,22 @@
             user-select: none;
         }
 
+        .lightbox-message {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            color: #fff;
+            pointer-events: none;
+        }
+
         .lightbox-nav {
             position: absolute;
-            top: 50%;
-            transform: translateY(-50%);
+            z-index: 4;
+            top: 0;
+            bottom: 0;
+            margin-block: auto;
+            transition: background-color 120ms ease;
             width: 3rem;
             height: 3rem;
             padding: 0;
@@ -976,6 +978,10 @@
             background: rgba(255, 250, 242, 0.22);
             color: #fff;
             border-color: rgba(255, 255, 255, 0.26);
+        }
+
+        .lightbox-nav:hover {
+            background: rgba(255, 250, 242, 0.38);
         }
 
         .lightbox-nav.prev {
@@ -1016,7 +1022,7 @@
             }
 
             .gallery-scroll {
-                max-height: none;
+                max-height: 75dvh;
             }
 
             body.narrow-layout.gallery-expanded .app-shell {
@@ -1028,7 +1034,11 @@
 
             body.narrow-layout.gallery-expanded .main-panel {
                 gap: 0.75rem;
-                overflow: hidden;
+                overflow: auto;
+            }
+
+            body.narrow-layout.gallery-expanded.controls-open #topChromeCard {
+                position: static;
             }
 
             body.narrow-layout.gallery-expanded .gallery-card {
@@ -1048,14 +1058,6 @@
                 max-height: none;
             }
 
-            body.narrow-layout.gallery-expanded .group-card {
-                padding: 0.75rem;
-            }
-
-            body.narrow-layout.gallery-expanded .image-grid {
-                gap: 0.65rem;
-            }
-
             body.narrow-layout.gallery-expanded .sidebar {
                 position: fixed;
                 top: 0;
@@ -1072,17 +1074,29 @@
                 transform: translateX(-110%);
                 transition: transform 180ms ease;
                 pointer-events: none;
+                visibility: hidden;
             }
 
             body.narrow-layout.gallery-expanded.panels-open .sidebar {
                 transform: translateX(0);
                 pointer-events: auto;
+                visibility: visible;
             }
         }
 
         @media (max-width: 640px) {
-            body.narrow-layout.gallery-expanded .image-grid {
-                grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+            .toolbar-group:not(.inline):not(.grow) {
+                flex: 1 1 8rem;
+                min-width: 0;
+            }
+
+            .toolbar-group select {
+                min-width: 0;
+                padding-inline: 0.4rem;
+            }
+
+            .toolbar-group.inline {
+                flex-wrap: wrap;
             }
         }
     </style>
@@ -1099,7 +1113,10 @@
             </section>
 
             <section class="card sidebar-section">
-                <h2>Recent Directories</h2>
+                <div class="recent-header">
+                    <h2>Recent Directories</h2>
+                    <button id="clearHistoryButton" class="warn" type="button">Clear history</button>
+                </div>
                 <p class="sidebar-note">Recent folders are stored with File System Access handles in IndexedDB. Click
                     one after reload to reopen it without dropping again.</p>
                 <div id="recentList" class="recent-list"></div>
@@ -1131,7 +1148,7 @@
                     <div class="toolbar-group">
                         <label for="sortSelect">Sort by</label>
                         <select id="sortSelect">
-                            <option value="path">Path alphabet</option>
+                            <option value="path">Path (natural)</option>
                             <option value="modified">Change time</option>
                             <option value="created">Creation time</option>
                             <option value="area">Image area</option>
@@ -1149,7 +1166,7 @@
                     <div class="toolbar-group">
                         <label for="zoomModeSelect">Zoom mode</label>
                         <select id="zoomModeSelect">
-                            <option value="preview">Preview picture size</option>
+                            <option value="preview">Preview size</option>
                             <option value="percent">Image percent</option>
                         </select>
                     </div>
@@ -1178,7 +1195,6 @@
                         permission again if it was not already granted.</p>
                     <div class="drop-actions">
                         <button id="dropOpenButton" class="ghost" type="button">Pick directory</button>
-                        <button id="clearHistoryButton" class="warn" type="button">Clear history</button>
                     </div>
                     <div id="browserCompatibilityHint" class="hint hidden">This app needs a Chromium browser with File
                         System Access support.</div>
@@ -1199,7 +1215,16 @@
                         <button id="toggleGalleryModeHeaderButton" class="ghost" type="button" aria-expanded="false" aria-controls="mainPanel">Full page view</button>
                     </div>
                 </div>
-                <div id="folderNavigator" class="folder-navigator"></div>
+                <div id="folderNavigator" class="folder-navigator">
+                    <div class="folder-nav-group">
+                        <span class="folder-nav-label">Siblings</span>
+                        <div id="siblingFolders" class="folder-nav-buttons"></div>
+                    </div>
+                    <div class="folder-nav-group">
+                        <span class="folder-nav-label">Subfolders</span>
+                        <div id="childFolders" class="folder-nav-buttons"></div>
+                    </div>
+                </div>
                 <div id="galleryScroll" class="gallery-scroll" tabindex="0"></div>
             </section>
         </main>
@@ -1241,6 +1266,7 @@
                     aria-label="Previous image">&#8592;</button>
                 <div class="lightbox-image-wrap">
                     <img id="lightboxImage" class="lightbox-image" alt="" draggable="false">
+                    <div class="lightbox-message hidden" id="lightboxMessage" role="status"></div>
                 </div>
                 <button id="lightboxNextSideButton" class="lightbox-nav next" type="button"
                     aria-label="Next image">&#8594;</button>
@@ -1259,16 +1285,18 @@
             const DB_VERSION = 1;
             const HANDLE_STORE = "directoryHandles";
             const PREVIEW_LOAD_CONCURRENCY = 3;
+            const METADATA_CONCURRENCY = 8;
+            const PREVIEW_PRIORITY_LIGHTBOX = -1;
             const PREVIEW_PRIORITY_VISIBLE = 0;
             const PREVIEW_PRIORITY_BUFFER = 1;
             const VIRTUAL_GAP_PX = 14;
             const VIRTUAL_BUFFER_PX = 900;
-            const VIRTUAL_GROUP_PADDING_PX = 30;
             const VIRTUAL_PREVIEW_CARD_EXTRA_WIDTH = 22;
-            const VIRTUAL_PREVIEW_CARD_EXTRA_HEIGHT = 46;
+            const VIRTUAL_PREVIEW_CARD_EXTRA_HEIGHT = 61;
             const VIRTUAL_PERCENT_CARD_EXTRA_WIDTH = 34;
-            const VIRTUAL_PERCENT_CARD_EXTRA_HEIGHT = 46;
+            const VIRTUAL_PERCENT_CARD_EXTRA_HEIGHT = 72;
             const GALLERY_SCROLL_IDLE_MS = 180;
+            const MAX_PREVIEW_WAIT_MS = 120;
 
             const elements = {
                 appShell: document.getElementById("appShell"),
@@ -1300,7 +1328,10 @@
                 zoomSummary: document.getElementById("zoomSummary"),
                 galleryTitle: document.getElementById("galleryTitle"),
                 gallerySubtitle: document.getElementById("gallerySubtitle"),
+                sortHint: document.getElementById("sortHint"),
                 folderNavigator: document.getElementById("folderNavigator"),
+                siblingFolders: document.getElementById("siblingFolders"),
+                childFolders: document.getElementById("childFolders"),
                 galleryScroll: document.getElementById("galleryScroll"),
                 lightbox: document.getElementById("lightbox"),
                 lightboxScaleSelect: document.getElementById("lightboxScaleSelect"),
@@ -1309,6 +1340,7 @@
                 lightboxSubtitle: document.getElementById("lightboxSubtitle"),
                 lightboxCounter: document.getElementById("lightboxCounter"),
                 lightboxImage: document.getElementById("lightboxImage"),
+                lightboxMessage: document.getElementById("lightboxMessage"),
                 lightboxImageWrap: document.querySelector(".lightbox-image-wrap"),
                 lightboxViewport: document.getElementById("lightboxViewport"),
                 lightboxCloseButton: document.getElementById("lightboxCloseButton"),
@@ -1330,6 +1362,8 @@
                 folderHandleMap: new Map(),
                 images: [],
                 imageMap: new Map(),
+                pendingMetadata: new Map(),
+                sortedCache: null,
                 virtualGallery: null,
                 selectedFolderPath: "",
                 folderFilterText: "",
@@ -1345,11 +1379,15 @@
                 treeLoading: false,
                 imageLoading: false,
                 imageLoadErrors: 0,
+                unreadableFolders: new Set(),
                 scanToken: 0,
                 imageLoadToken: 0,
                 openDirectoryVersion: 0,
                 lightboxOpen: false,
                 lightboxRelativePath: "",
+                lightboxNearby: new Set(),
+                lightboxPending: null,
+                lightboxPrevious: null,
                 lightboxWheelUntil: 0,
                 lightboxScale: 400,
                 lightboxZoomPercent: 100,
@@ -1360,10 +1398,17 @@
                 lightboxDrag: null,
                 previewQueue: [],
                 previewQueueMap: new Map(),
-                previewQueueSequence: 0,
                 previewActiveLoads: 0,
+                previewFiles: new Map(),
+                previewPaths: new Set(),
+                previewUrls: new Set(),
+                dimensionQueue: [],
+                measuringDimensions: false,
                 galleryScrollUntil: 0,
-                galleryRenderDeferred: false
+                galleryRenderDeferred: false,
+                browsePointerId: null,
+                pendingFolderUpdate: false,
+                pendingGalleryUpdate: false
             };
 
             let galleryRenderScheduled = false;
@@ -1415,23 +1460,26 @@
             }
 
             function splitFilterTokens(value) {
-                return value.toLowerCase().split(/\s+/).map((token) => token.trim()).filter(Boolean);
+                return value.toLowerCase().split(/\s+/).filter(Boolean);
             }
 
             function getFolderLabel(folderPath) {
                 if (!folderPath) {
                     return state.currentDirectoryName || "Root";
                 }
-                const parts = folderPath.split("/");
-                return parts[parts.length - 1] || folderPath;
+                return folderPath.slice(folderPath.lastIndexOf("/") + 1);
             }
 
             function getParentFolderPath(folderPath) {
-                if (!folderPath) {
-                    return "";
-                }
-                const parts = folderPath.split("/");
-                return normalizePath(parts.slice(0, -1));
+                const separator = folderPath.lastIndexOf("/");
+                return separator < 0 ? "" : folderPath.slice(0, separator);
+            }
+
+            function comparePaths(left, right) {
+                if (left === right) return 0;
+                const collator = state.pathCollator ??= new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+                // Break ties such as 01 vs 1 and A vs a independently of disk read order.
+                return collator.compare(left, right) || (left < right ? -1 : 1);
             }
 
             function getDirectChildFolders(folderPath) {
@@ -1444,7 +1492,7 @@
                         return false;
                     }
                     return getParentFolderPath(folder.path) === folderPath;
-                });
+                }).sort((a, b) => comparePaths(a.path, b.path));
             }
 
             function getSiblingFolders(folderPath) {
@@ -1502,8 +1550,8 @@
                     }
                     if (typeof parsed.folderFilterText === "string") state.folderFilterText = parsed.folderFilterText;
                     if (typeof parsed.filterText === "string") state.filterText = parsed.filterText;
-                    if (typeof parsed.sortKey === "string") state.sortKey = parsed.sortKey;
-                    if (typeof parsed.sortDirection === "string") state.sortDirection = parsed.sortDirection;
+                    if (["path", "modified", "created", "area", "pixels", "bytes"].includes(parsed.sortKey)) state.sortKey = parsed.sortKey;
+                    if (["asc", "desc"].includes(parsed.sortDirection)) state.sortDirection = parsed.sortDirection;
                     if (typeof parsed.flatten === "boolean") state.flatten = parsed.flatten;
                     if (typeof parsed.zoomMode === "string") state.zoomMode = parsed.zoomMode;
                     if (Number.isFinite(parsed.zoomValue)) state.zoomValue = clamp(parsed.zoomValue, 40, 320);
@@ -1574,10 +1622,8 @@
 
             function applyResponsiveLayoutState() {
                 const narrowLayout = isNarrowLayout();
-                if (!narrowLayout || !state.galleryExpanded) {
-                    state.panelsDrawerOpen = false;
-                    state.controlsExpanded = false;
-                }
+                if (!narrowLayout || !state.galleryExpanded) state.panelsDrawerOpen = false;
+                if (!state.galleryExpanded) state.controlsExpanded = false;
                 document.body.classList.toggle("narrow-layout", narrowLayout);
                 document.body.classList.toggle("gallery-expanded", state.galleryExpanded);
                 document.body.classList.toggle("panels-open", narrowLayout && state.galleryExpanded && state.panelsDrawerOpen);
@@ -1586,14 +1632,15 @@
                 const showExpandedButtons = narrowLayout && state.galleryExpanded;
                 elements.mobileBackdrop.classList.toggle("hidden", !(showExpandedButtons && state.panelsDrawerOpen));
                 elements.mobileBackdrop.setAttribute("aria-hidden", showExpandedButtons && state.panelsDrawerOpen ? "false" : "true");
-                elements.toggleGalleryModeButton.classList.toggle("hidden", !narrowLayout);
+                elements.toggleGalleryModeButton.classList.toggle("hidden", !showExpandedButtons);
+                elements.toggleGalleryModeHeaderButton.classList.toggle("hidden", showExpandedButtons);
                 const galleryModeLabel = state.galleryExpanded ? "Standard view" : "Full page view";
                 elements.toggleGalleryModeButton.textContent = galleryModeLabel;
                 elements.toggleGalleryModeButton.setAttribute("aria-expanded", state.galleryExpanded ? "true" : "false");
                 elements.toggleGalleryModeHeaderButton.textContent = galleryModeLabel;
                 elements.toggleGalleryModeHeaderButton.setAttribute("aria-expanded", state.galleryExpanded ? "true" : "false");
                 elements.togglePanelsButton.classList.toggle("hidden", !showExpandedButtons);
-                elements.toggleControlsButton.classList.toggle("hidden", !showExpandedButtons);
+                elements.toggleControlsButton.classList.toggle("hidden", !state.galleryExpanded);
                 elements.togglePanelsButton.textContent = state.panelsDrawerOpen ? "Hide panels" : "Show panels";
                 elements.togglePanelsButton.setAttribute("aria-expanded", state.panelsDrawerOpen ? "true" : "false");
                 elements.toggleControlsButton.textContent = state.controlsExpanded ? "Hide controls" : "More controls";
@@ -1638,10 +1685,11 @@
             }
 
             function scheduleGalleryRender() {
-                if (Date.now() < state.galleryScrollUntil) {
+                if (state.virtualGallery && Date.now() < state.galleryScrollUntil && elements.galleryScroll.scrollTop > 0) {
                     state.galleryRenderDeferred = true;
                     return;
                 }
+                state.galleryRenderDeferred = false;
                 if (galleryRenderScheduled) {
                     return;
                 }
@@ -1669,7 +1717,7 @@
                     left: elements.galleryScroll.scrollLeft,
                     focused: document.activeElement === elements.galleryScroll
                 };
-                if (!state.virtualGallery) {
+                if (!state.virtualGallery || !snapshot.top) {
                     return snapshot;
                 }
                 const grid = elements.galleryScroll.querySelector("#virtualGalleryGrid");
@@ -1696,26 +1744,26 @@
                 if (!snapshot) {
                     return;
                 }
-                    const maxTop = Math.max(0, elements.galleryScroll.scrollHeight - elements.galleryScroll.clientHeight);
-                    const maxLeft = Math.max(0, elements.galleryScroll.scrollWidth - elements.galleryScroll.clientWidth);
-                    let nextTop = snapshot.top;
-                    if (snapshot.anchorRelativePath && state.virtualGallery) {
-                        const grid = elements.galleryScroll.querySelector("#virtualGalleryGrid");
-                        if (grid) {
-                            const anchorItem = getVirtualItemByRelativePath(state.virtualGallery.layout, snapshot.anchorRelativePath);
-                            if (anchorItem) {
-                                nextTop = grid.offsetTop + anchorItem.top + (snapshot.anchorOffsetTop || 0);
-                            }
+                const maxTop = Math.max(0, elements.galleryScroll.scrollHeight - elements.galleryScroll.clientHeight);
+                const maxLeft = Math.max(0, elements.galleryScroll.scrollWidth - elements.galleryScroll.clientWidth);
+                let nextTop = snapshot.top;
+                if (snapshot.anchorRelativePath && state.virtualGallery) {
+                    const grid = elements.galleryScroll.querySelector("#virtualGalleryGrid");
+                    if (grid) {
+                        const anchorItem = getVirtualItemByRelativePath(state.virtualGallery.layout, snapshot.anchorRelativePath);
+                        if (anchorItem) {
+                            nextTop = grid.offsetTop + anchorItem.top + (snapshot.anchorOffsetTop || 0);
                         }
                     }
-                    elements.galleryScroll.scrollTop = clamp(nextTop, 0, maxTop);
-                    elements.galleryScroll.scrollLeft = clamp(snapshot.left, 0, maxLeft);
-                    if (snapshot.focused) {
-                        elements.galleryScroll.focus({ preventScroll: true });
-                    }
-                    if (rerenderWindow !== false && state.virtualGallery) {
-                        renderVirtualGalleryWindow(true);
-                    }
+                }
+                elements.galleryScroll.scrollTop = clamp(nextTop, 0, maxTop);
+                elements.galleryScroll.scrollLeft = clamp(snapshot.left, 0, maxLeft);
+                if (snapshot.focused) {
+                    elements.galleryScroll.focus({ preventScroll: true });
+                }
+                if (rerenderWindow !== false && state.virtualGallery) {
+                    renderVirtualGalleryWindow();
+                }
             }
 
             function restoreGalleryScrollState(snapshot, immediate) {
@@ -1800,11 +1848,13 @@
             }
 
             function setZoomValue(nextValue) {
-                state.zoomValue = clamp(Math.round(nextValue / 10) * 10, 40, 320);
+                const zoom = clamp(Math.round(nextValue / 10) * 10, 40, 320);
+                if (zoom === state.zoomValue) return;
+                state.zoomValue = zoom;
                 elements.zoomValueRange.value = String(state.zoomValue);
                 updateZoomCss();
                 saveSettings();
-                renderGallery();
+                renderGallery({ preserveScroll: true });
             }
 
             function updateZoomCss() {
@@ -1912,9 +1962,11 @@
                 };
             }
 
-            async function rememberDirectory(handle) {
+            async function rememberDirectory(handle, openVersion) {
                 let existing = null;
                 for (const item of state.history) {
+                    if (openVersion !== state.openDirectoryVersion) return null;
+                    if (item.name !== handle.name) continue;
                     const savedHandle = await loadHandle(item.id).catch(() => null);
                     if (savedHandle && typeof savedHandle.isSameEntry === "function") {
                         const isSame = await savedHandle.isSameEntry(handle).catch(() => false);
@@ -1924,15 +1976,15 @@
                         }
                     }
                 }
+                if (openVersion !== state.openDirectoryVersion) return null;
                 const entry = existing || createHistoryEntry(handle);
                 await saveHandle(entry.id, handle);
+                if (openVersion !== state.openDirectoryVersion) return null;
                 state.history = [
                     { id: entry.id, name: handle.name, addedAt: Date.now() },
                     ...state.history.filter((item) => item.id !== entry.id)
                 ].slice(0, MAX_HISTORY);
                 saveHistory();
-                saveSessionSnapshot();
-                renderRecentList();
                 return entry;
             }
 
@@ -1948,6 +2000,10 @@
             }
 
             async function clearHistory() {
+                state.openDirectoryVersion++;
+                state.currentDirectoryId = "";
+                state.pendingSessionDirectoryId = "";
+                state.pendingSessionFolderPath = "";
                 state.history = [];
                 saveHistory();
                 await clearAllHandles().catch((error) => console.warn("Failed to clear IndexedDB handles.", error));
@@ -1983,32 +2039,36 @@
             }
 
             function revokeImageUrls() {
-                clearPreviewQueue();
-                state.images.forEach((image) => {
-                    if (image.objectUrl) {
-                        URL.revokeObjectURL(image.objectUrl);
-                        image.objectUrl = "";
-                    }
-                    image.previewPromise = null;
-                    image.previewLoading = false;
-                });
+                state.dimensionQueue = [];
+                state.measuringDimensions = false;
+                state.sortedCache = null;
+                state.previewActiveLoads = 0;
+                state.previewFiles.clear();
+                state.previewPaths.clear();
+                prunePreviewQueue(state.previewPaths, true);
+                releaseUnusedPreviews(true);
             }
 
-            function clearPreviewQueue() {
-                state.previewQueue.forEach((task) => {
-                    task.resolve(null);
-                });
-                state.previewQueue = [];
-                state.previewQueueMap = new Map();
+            function isLightboxPreview(path) {
+                return path === state.lightboxRelativePath || state.lightboxNearby.has(path);
             }
 
-            function prunePreviewQueue(allowedPaths) {
+            function releaseUnusedPreviews(all = false) {
+                for (const image of state.previewUrls) {
+                    if (!all && (state.previewPaths.has(image.relativePath) || isLightboxPreview(image.relativePath))) continue;
+                    URL.revokeObjectURL(image.objectUrl);
+                    image.objectUrl = "";
+                    state.previewUrls.delete(image);
+                }
+            }
+
+            function prunePreviewQueue(allowedPaths, all = false) {
                 if (!(allowedPaths instanceof Set) || !state.previewQueue.length) {
                     return;
                 }
                 const retainedTasks = [];
                 state.previewQueue.forEach((task) => {
-                    if (allowedPaths.has(task.relativePath)) {
+                    if (!all && (allowedPaths.has(task.relativePath) || isLightboxPreview(task.relativePath))) {
                         retainedTasks.push(task);
                         return;
                     }
@@ -2024,12 +2084,22 @@
             }
 
             async function openDirectoryPicker() {
-                const handle = await window.showDirectoryPicker({ mode: "read" });
+                const version = ++state.openDirectoryVersion;
+                let handle;
+                try {
+                    handle = await window.showDirectoryPicker({ mode: "read" });
+                } catch (error) {
+                    if (error.name === "AbortError") return;
+                    throw error;
+                }
+                if (version !== state.openDirectoryVersion) return;
                 await openDirectoryHandle(handle, "picked");
             }
 
             async function openRecentDirectory(id) {
+                const version = ++state.openDirectoryVersion;
                 const handle = await loadHandle(id);
+                if (version !== state.openDirectoryVersion) return;
                 if (!handle) {
                     await removeRecentDirectory(id);
                     return;
@@ -2051,7 +2121,7 @@
                 let matchedEntry = null;
                 if (source !== "recent") {
                     try {
-                        matchedEntry = await rememberDirectory(handle);
+                        matchedEntry = await rememberDirectory(handle, openVersion);
                     } catch (error) {
                         console.warn("Could not remember this directory; opening it for this session.", error);
                     }
@@ -2060,7 +2130,13 @@
                     matchedEntry = state.history.find((item) => item.id === knownId) || null;
                 }
                 if (openVersion !== state.openDirectoryVersion) return;
-                state.currentDirectoryId = matchedEntry ? matchedEntry.id : "";
+                const directoryId = matchedEntry ? matchedEntry.id : "";
+                state.selectedFolderPath = directoryId && directoryId === state.pendingSessionDirectoryId
+                    ? state.pendingSessionFolderPath
+                    : directoryId && directoryId === state.currentDirectoryId ? state.selectedFolderPath : "";
+                state.pendingSessionDirectoryId = "";
+                state.pendingSessionFolderPath = "";
+                state.currentDirectoryId = directoryId;
                 state.currentDirectoryName = handle.name;
                 state.currentHandle = handle;
                 elements.rescanButton.disabled = false;
@@ -2070,16 +2146,11 @@
 
             async function extractDroppedDirectory(event) {
                 const items = Array.from(event.dataTransfer ? event.dataTransfer.items : []);
-                for (const item of items) {
-                    if (typeof item.getAsFileSystemHandle !== "function") {
-                        continue;
-                    }
-                    const handle = await item.getAsFileSystemHandle();
-                    if (handle && handle.kind === "directory") {
-                        return handle;
-                    }
-                }
-                return null;
+                // Chrome grants access to the data store only during the synchronous drop event.
+                const requests = items.filter(item => typeof item.getAsFileSystemHandle === "function")
+                    .map(item => item.getAsFileSystemHandle());
+                const handles = await Promise.all(requests);
+                return handles.find(handle => handle && handle.kind === "directory") || null;
             }
 
             async function scanDirectory() {
@@ -2090,6 +2161,9 @@
                 state.scanToken += 1;
                 state.imageLoadToken += 1;
                 const scanToken = state.scanToken;
+                const loadToken = state.imageLoadToken;
+                const restorePath = state.selectedFolderPath;
+                state.unreadableFolders.clear();
                 const rootFolder = { path: "", depth: 0, imageCount: 0, totalImageCount: 0 };
                 state.treeLoading = true;
                 state.imageLoading = true;
@@ -2100,41 +2174,62 @@
                 state.imageMap = new Map();
                 state.virtualGallery = null;
                 state.selectedFolderPath = "";
+                renderRecentList();
                 renderFolderTree();
                 renderFolderNavigator();
                 updateStatus("Scanning directory...");
                 renderGallery();
 
-                discoverFolderTree(state.currentHandle, [], scanToken, { count: 0 })
-                    .then(() => {
-                        if (scanToken !== state.scanToken) {
-                            return;
-                        }
-                        state.treeLoading = false;
-                        if (state.pendingSessionDirectoryId
-                            && state.pendingSessionDirectoryId === state.currentDirectoryId
-                            && state.pendingSessionFolderPath
-                            && state.folderHandleMap.has(state.pendingSessionFolderPath)
-                            && state.selectedFolderPath !== state.pendingSessionFolderPath) {
-                            state.selectedFolderPath = state.pendingSessionFolderPath;
-                            state.pendingSessionDirectoryId = "";
-                            state.pendingSessionFolderPath = "";
-                            saveSessionSnapshot();
-                            refreshVisibleImages().catch(handleError);
-                            return;
-                        }
-                        renderFolderTree();
-                        renderFolderNavigator();
-                        updateStatus();
-                    })
-                    .catch((error) => {
-                        if (scanToken === state.scanToken) {
-                            state.treeLoading = false;
-                            handleError(error);
-                        }
-                    });
+                // Folder discovery and the selected gallery have independent lifetimes.
+                const showFolder = path => {
+                    if (scanToken !== state.scanToken || loadToken !== state.imageLoadToken) return;
+                    state.selectedFolderPath = path;
+                    refreshVisibleImages().catch(handleError);
+                    scheduleFolderRender();
+                    updateStatus();
+                };
+                if (!restorePath) {
+                    refreshVisibleImages().catch(handleError);
+                } else if (typeof state.currentHandle.getDirectoryHandle === "function") {
+                    // Resolve the saved path directly, even if an unrelated subtree is slow.
+                    resolveSavedFolder(restorePath, loadToken).then(showFolder).catch(handleError);
+                }
+                try {
+                    await discoverFolderTree(state.currentHandle, [], scanToken, { count: 0, restorePath, showFolder });
+                } catch (error) {
+                    if (scanToken === state.scanToken) noteUnreadableFolder("", error);
+                }
+                if (scanToken !== state.scanToken) return;
+                state.treeLoading = false;
+                if (restorePath && loadToken === state.imageLoadToken) {
+                    showFolder(state.folderHandleMap.has(restorePath) ? restorePath : "");
+                }
+                renderFolderTree();
+                renderFolderNavigator();
+                updateStatus();
+            }
 
-                refreshVisibleImages().catch(handleError);
+            async function resolveSavedFolder(path, loadToken) {
+                let handle = state.currentHandle;
+                const parts = [];
+                try {
+                    for (const name of path.split("/")) {
+                        handle = await handle.getDirectoryHandle(name);
+                        if (loadToken !== state.imageLoadToken) return "";
+                        parts.push(name);
+                        ensureFolderRecord(normalizePath(parts), parts.length, handle);
+                    }
+                    return path;
+                } catch (error) {
+                    // A removed or renamed folder falls back to the root.
+                    return "";
+                }
+            }
+
+            function noteUnreadableFolder(path, error) {
+                if (state.unreadableFolders.has(path)) return;
+                state.unreadableFolders.add(path);
+                console.warn("Could not read folder " + (path || "/"), error);
             }
 
             function ensureFolderRecord(path, depth, handle) {
@@ -2177,6 +2272,7 @@
                 if (scanToken !== state.scanToken) return;
                 const currentPath = normalizePath(parts);
                 ensureFolderRecord(currentPath, parts.length, directoryHandle);
+                const children = [];
                 for await (const [name, childHandle] of directoryHandle.entries()) {
                     if (scanToken !== state.scanToken) {
                         return;
@@ -2185,16 +2281,17 @@
                         const childParts = parts.concat(name);
                         const childPath = normalizePath(childParts);
                         ensureFolderRecord(childPath, childParts.length, childHandle);
+                        children.push({ childHandle, childParts, childPath });
+                        if (childPath === progress.restorePath) progress.showFolder(childPath);
                         scheduleFolderRender();
                         progress.count += 1;
                         if (progress.count % 40 === 0) {
                             await yieldToBrowser();
                         }
-                        await discoverFolderTree(childHandle, childParts, scanToken, progress);
                         continue;
                     }
-                    const extension = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
-                    if (!IMAGE_EXTENSIONS.has(extension)) {
+                    const dot = name.lastIndexOf(".");
+                    if (dot < 0 || !IMAGE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase())) {
                         continue;
                     }
                     incrementFolderImageCounts(currentPath);
@@ -2205,6 +2302,15 @@
                     }
                 }
                 scheduleFolderRender();
+                // Publish siblings before walking into a potentially slow child.
+                for (const { childHandle, childParts, childPath } of children) {
+                    if (scanToken !== state.scanToken) return;
+                    try {
+                        await discoverFolderTree(childHandle, childParts, scanToken, progress);
+                    } catch (error) {
+                        if (scanToken === state.scanToken) noteUnreadableFolder(childPath, error);
+                    }
+                }
             }
 
             async function loadImageEntryMetadata(childHandle, parts, name, loadToken, progress) {
@@ -2216,7 +2322,6 @@
                 }
                 const image = {
                     name,
-                    extension: name.includes(".") ? name.split(".").pop().toLowerCase() : "",
                     folderPath,
                     relativePath,
                     handle: childHandle,
@@ -2234,11 +2339,19 @@
                 };
                 state.images.push(image);
                 state.imageMap.set(relativePath, image);
+                // Reuse recent File snapshots for the first visible batch instead of reading them twice.
+                if (state.previewFiles.size < 64) state.previewFiles.set(relativePath, file);
                 progress.count += 1;
-                if (progress.count % 24 === 0) {
+                if (progress.count === 1) {
                     scheduleGalleryRender();
                     updateStatus();
-                    await yieldToBrowser();
+                } else if (!progress.renderTimer) {
+                    progress.renderTimer = setTimeout(() => {
+                        progress.renderTimer = 0;
+                        if (loadToken !== state.imageLoadToken || !state.imageLoading) return;
+                        scheduleGalleryRender();
+                        updateStatus();
+                    }, 100);
                 }
             }
 
@@ -2246,30 +2359,41 @@
                 if (loadToken !== state.imageLoadToken) return;
                 const currentPath = normalizePath(parts);
                 ensureFolderRecord(currentPath, parts.length, directoryHandle);
-                for await (const [name, childHandle] of directoryHandle.entries()) {
-                    if (loadToken !== state.imageLoadToken) {
-                        return;
-                    }
-                    if (childHandle.kind === "directory") {
-                        const childParts = parts.concat(name);
-                        ensureFolderRecord(normalizePath(childParts), childParts.length, childHandle);
-                        if (recursive) {
-                            await loadImagesForScope(childHandle, childParts, true, loadToken, progress);
+                const isRoot = !progress.pending;
+                const pending = progress.pending ??= new Map();
+                if (isRoot) state.pendingMetadata = pending;
+                const children = [];
+                try {
+                    for await (const [name, childHandle] of directoryHandle.entries()) {
+                        if (loadToken !== state.imageLoadToken) return;
+                        if (childHandle.kind === "directory") {
+                            const childParts = parts.concat(name);
+                            ensureFolderRecord(normalizePath(childParts), childParts.length, childHandle);
+                            if (recursive) children.push({ childHandle, childParts });
+                            continue;
                         }
-                        continue;
+                        const dot = name.lastIndexOf(".");
+                        if (dot < 0 || !IMAGE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase())) continue;
+                        const task = loadImageEntryMetadata(childHandle, parts, name, loadToken, progress)
+                            .catch(error => {
+                                if (loadToken !== state.imageLoadToken) return;
+                                state.imageLoadErrors++;
+                                console.warn("Could not read image " + normalizePath(parts.concat(name)), error);
+                            })
+                            .finally(() => pending.delete(task));
+                        pending.set(task, { folderPath: currentPath, relativePath: normalizePath(parts.concat(name)) });
+                        if (pending.size >= METADATA_CONCURRENCY) await Promise.race(pending.keys());
                     }
-                    const extension = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
-                    if (!IMAGE_EXTENSIONS.has(extension)) {
-                        continue;
-                    }
-                    try {
-                        await loadImageEntryMetadata(childHandle, parts, name, loadToken, progress);
-                    } catch (error) {
-                        if (loadToken === state.imageLoadToken) {
-                            state.imageLoadErrors += 1;
-                            console.warn("Could not read image " + normalizePath(parts.concat(name)), error);
-                        }
-                    }
+                } catch (error) {
+                    if (loadToken === state.imageLoadToken) noteUnreadableFolder(currentPath, error);
+                }
+                for (const { childHandle, childParts } of children) {
+                    if (loadToken !== state.imageLoadToken) return;
+                    await loadImagesForScope(childHandle, childParts, true, loadToken, progress);
+                }
+                if (isRoot) {
+                    await Promise.all(pending.keys());
+                    clearTimeout(progress.renderTimer);
                 }
             }
 
@@ -2279,52 +2403,30 @@
                 state.imageMap = new Map();
                 state.imageLoading = true;
                 state.imageLoadErrors = 0;
-                state.imageLoadToken += 1;
-                const loadToken = state.imageLoadToken;
+                const loadToken = ++state.imageLoadToken;
+                renderFolderNavigator();
                 renderGallery();
+                saveSessionSnapshot();
 
                 const selectedHandle = state.folderHandleMap.get(state.selectedFolderPath);
-                if (!selectedHandle) {
-                    state.imageLoading = false;
-                    renderGallery();
-                    return;
+                if (selectedHandle) {
+                    const parts = state.selectedFolderPath ? state.selectedFolderPath.split("/") : [];
+                    await loadImagesForScope(selectedHandle, parts, state.flatten, loadToken, { count: 0 });
                 }
-
-                const parts = state.selectedFolderPath ? state.selectedFolderPath.split("/") : [];
-                const progress = { count: 0 };
-
-                loadImagesForScope(selectedHandle, parts, state.flatten, loadToken, progress)
-                    .catch((error) => {
-                        if (loadToken === state.imageLoadToken) {
-                            handleError(error);
-                        }
-                    })
-                    .finally(() => {
-                        if (loadToken === state.imageLoadToken) {
-                            state.imageLoading = false;
-                            saveSessionSnapshot();
-                            renderGallery({ preserveScroll: true });
-                            updateStatus();
-                        }
-                    });
+                if (loadToken !== state.imageLoadToken) return;
+                state.imageLoading = false;
+                state.sortedCache = null;
+                renderGallery({ preserveScroll: true });
+                updateStatus();
             }
 
             function buildImageMetaLine(image) {
-                const dimensions = image.width > 0 && image.height > 0
+                const dimensions = image.previewError ? "Preview unavailable" : image.width > 0 && image.height > 0
                     ? image.width + " x " + image.height
                     : image.previewLoading
                         ? "Loading preview"
                         : "Preview on demand";
                 return dimensions + " | " + formatBytes(image.bytes) + " | changed " + formatTimestamp(image.modifiedMs);
-            }
-
-            function buildImageMetaSummary(image) {
-                const dimensions = image.width > 0 && image.height > 0
-                    ? image.width + " x " + image.height
-                    : image.previewLoading
-                        ? "Loading preview"
-                        : "Preview on demand";
-                return dimensions + " | " + formatBytes(image.bytes);
             }
 
             function buildImageTooltip(image) {
@@ -2340,179 +2442,147 @@
             }
 
             function buildImageFrameContent(image) {
+                if (image.previewError) return '<span class="image-placeholder">Preview unavailable.</span>';
                 if (image.objectUrl) {
                     return "<img loading=\"lazy\" alt=\"" + escapeHtml(image.relativePath) + "\" src=\"" + escapeHtml(image.objectUrl) + "\">";
                 }
                 return "<span class=\"image-placeholder\">" + escapeHtml(image.previewLoading ? "Loading preview..." : "Preview loads when visible.") + "</span>";
             }
 
-            function queuePreviewLoad(relativePath, priority) {
+            function queuePreviewLoad(relativePath, priority, defer = false) {
                 const image = state.imageMap.get(relativePath);
-                if (!image) {
+                if (!image || image.previewError) {
                     return Promise.resolve(null);
                 }
                 if (image.objectUrl) {
                     return Promise.resolve(image);
                 }
-                const existingTask = state.previewQueueMap.get(relativePath);
-                if (existingTask) {
-                    existingTask.priority = Math.min(existingTask.priority, priority);
-                    pumpPreviewQueue();
-                    return image.previewPromise || existingTask.promise;
+                if (image.previewPromise) {
+                    const queued = state.previewQueueMap.get(relativePath);
+                    if (queued) {
+                        queued.priority = priority;
+                        if (!defer) state.previewQueue.sort((a, b) => a.priority - b.priority);
+                    }
+                    return image.previewPromise;
                 }
                 image.previewLoading = true;
-                syncImageCard(image);
                 let resolveTask;
-                let rejectTask;
-                const promise = new Promise((resolve, reject) => {
-                    resolveTask = resolve;
-                    rejectTask = reject;
-                });
+                const promise = new Promise(resolve => { resolveTask = resolve; });
                 image.previewPromise = promise;
-                const task = {
-                    relativePath,
-                    priority,
-                    order: state.previewQueueSequence += 1,
-                    resolve: resolveTask,
-                    reject: rejectTask,
-                    promise
-                };
-                state.previewQueue.push(task);
+                const task = { relativePath, priority, resolve: resolveTask, promise, file: state.previewFiles.get(relativePath) };
+                if (priority === PREVIEW_PRIORITY_LIGHTBOX) state.previewQueue.unshift(task);
+                else state.previewQueue.push(task);
                 state.previewQueueMap.set(relativePath, task);
-                pumpPreviewQueue();
+                if (!defer) pumpPreviewQueue();
                 return promise;
             }
 
             function pumpPreviewQueue() {
-                while (state.previewActiveLoads < PREVIEW_LOAD_CONCURRENCY && state.previewQueue.length) {
-                    state.previewQueue.sort((left, right) => {
-                        return (left.priority - right.priority) || (left.order - right.order);
-                    });
+                while (state.previewActiveLoads < PREVIEW_LOAD_CONCURRENCY) {
                     const task = state.previewQueue.shift();
-                    if (!task) {
-                        return;
-                    }
-                    const image = state.imageMap.get(task.relativePath);
-                    state.previewQueueMap.delete(task.relativePath);
-                    if (!image || image.objectUrl) {
-                        if (image) {
-                            image.previewPromise = null;
-                            image.previewLoading = false;
-                        }
-                        task.resolve(image || null);
+                    if (task) state.previewQueueMap.delete(task.relativePath);
+                    // Dimension sorting shares the preview limit, but always yields to visible cards.
+                    const image = task ? state.imageMap.get(task.relativePath) : state.dimensionQueue.pop();
+                    if (!image) {
+                        if (!task) break;
+                        task.resolve(null);
                         continue;
                     }
-                    state.previewActiveLoads += 1;
-                    performPreviewLoad(task, image)
-                        .finally(() => {
-                            state.previewActiveLoads = Math.max(0, state.previewActiveLoads - 1);
-                            pumpPreviewQueue();
-                        });
-                }
-            }
-
-            async function performPreviewLoad(task, image) {
-                try {
-                    const relativePath = image.relativePath;
-                    const file = await image.handle.getFile();
-                    if (image.scopeToken !== state.imageLoadToken || state.imageMap.get(relativePath) !== image) {
-                        image.previewLoading = false;
-                        image.previewPromise = null;
-                        syncImageCard(image);
-                        task.resolve(null);
-                        return;
-                    }
-                    const objectUrl = URL.createObjectURL(file);
-                    let dimensions = { width: image.width || 0, height: image.height || 0 };
-                    if (!(dimensions.width > 0 && dimensions.height > 0)) {
-                        dimensions = await readImageDimensions(file, objectUrl);
-                    }
-                    if (image.scopeToken !== state.imageLoadToken || state.imageMap.get(relativePath) !== image) {
-                        URL.revokeObjectURL(objectUrl);
-                        image.previewLoading = false;
-                        image.previewPromise = null;
-                        syncImageCard(image);
-                        task.resolve(null);
-                        return;
-                    }
-                    image.objectUrl = objectUrl;
-                    image.bytes = file.size;
-                    image.modifiedMs = file.lastModified || 0;
-                    image.createdMs = file.lastModified || 0;
-                    image.width = dimensions.width || 0;
-                    image.height = dimensions.height || 0;
-                    image.area = image.width > 0 && image.height > 0 ? image.width * image.height : 0;
-                    image.longestEdge = Math.max(image.width, image.height);
-                    image.previewLoading = false;
-                    image.previewPromise = null;
-                    const requiresLayoutRender = state.zoomMode === "percent" || state.sortKey === "area" || state.sortKey === "pixels";
-                    if (requiresLayoutRender) {
-                        scheduleGalleryRender();
-                    } else {
-                        syncImageCard(image);
-                    }
-                    if (state.lightboxOpen && state.lightboxRelativePath === image.relativePath) {
-                        renderLightbox();
-                    }
-                    task.resolve(image);
-                } catch (error) {
-                    image.previewLoading = false;
-                    image.previewPromise = null;
-                    syncImageCard(image);
-                    task.reject(error);
-                }
-            }
-
-            function observeVisiblePreviewFrames() {
-                const frames = Array.from(elements.galleryScroll.querySelectorAll(".image-frame[data-relative-path]"));
-                if (!frames.length) {
-                    return;
-                }
-                const viewportRect = elements.galleryScroll.getBoundingClientRect();
-                const observedEntries = frames
-                    .map((frame) => {
-                        const rect = frame.getBoundingClientRect();
-                        const visible = rect.bottom >= viewportRect.top && rect.top <= viewportRect.bottom;
-                        const distance = visible
-                            ? 0
-                            : Math.min(
-                                Math.abs(rect.top - viewportRect.bottom),
-                                Math.abs(rect.bottom - viewportRect.top)
-                            );
-                        return {
-                            frame,
-                            priority: visible ? PREVIEW_PRIORITY_VISIBLE : PREVIEW_PRIORITY_BUFFER,
-                            distance
-                        };
-                    })
-                    .sort((left, right) => (left.priority - right.priority) || (left.distance - right.distance));
-                const observedPaths = new Set();
-                observedEntries.forEach((entry) => {
-                    const relativePath = entry.frame.getAttribute("data-relative-path");
-                    if (relativePath) {
-                        observedPaths.add(relativePath);
-                    }
-                });
-                prunePreviewQueue(observedPaths);
-                observedEntries.forEach((entry) => {
-                        const relativePath = entry.frame.getAttribute("data-relative-path");
-                        if (relativePath) {
-                            queuePreviewLoad(relativePath, entry.priority).catch(handleError);
-                        }
+                    if (!task && (image.previewPromise || image.width || image.previewError)) continue;
+                    state.previewActiveLoads++;
+                    const loadToken = state.imageLoadToken;
+                    const pending = Promise.resolve().then(() => performPreviewLoad(image, task?.file));
+                    if (!task) image.previewPromise = pending;
+                    pending.then(result => {
+                        if (task) task.resolve(result);
+                    }).catch(error => {
+                        if (task) task.resolve(null);
+                        handleError(error);
+                    }).finally(() => {
+                        if (loadToken !== state.imageLoadToken) return;
+                        state.previewActiveLoads--;
+                        pumpPreviewQueue();
                     });
+                }
+                if (state.measuringDimensions && !state.previewActiveLoads && !state.dimensionQueue.length) {
+                    state.measuringDimensions = false;
+                    state.sortedCache = null;
+                    scheduleGalleryRender();
+                }
             }
 
-            function escapeCssValue(value) {
-                if (window.CSS && typeof window.CSS.escape === "function") {
-                    return window.CSS.escape(value);
+            async function performPreviewLoad(image, initialFile) {
+                const { relativePath } = image;
+                const isCurrent = () => image.scopeToken === state.imageLoadToken && state.imageMap.get(relativePath) === image;
+                let objectUrl;
+                try {
+                    const file = initialFile || await image.handle.getFile();
+                    if (!isCurrent()) return null;
+                    objectUrl = URL.createObjectURL(file);
+                    const changed = image.bytes !== file.size || image.modifiedMs !== file.lastModified;
+                    const measure = changed || !image.width || !image.height;
+                    if (measure) {
+                        const dimensions = await readImageDimensions(objectUrl);
+                        if (!isCurrent()) return null;
+                        image.width = dimensions.width;
+                        image.height = dimensions.height;
+                        image.area = image.width * image.height;
+                        image.longestEdge = Math.max(image.width, image.height);
+                    }
+                    image.bytes = file.size;
+                    image.modifiedMs = image.createdMs = file.lastModified || 0;
+                    if (state.previewPaths.has(relativePath) || isLightboxPreview(relativePath)) {
+                        image.objectUrl = objectUrl;
+                        state.previewUrls.add(image);
+                        objectUrl = null;
+                    }
+                    if (changed || (measure && (state.sortKey === "area" || state.sortKey === "pixels"))) {
+                        state.sortedCache = null;
+                    }
+                    if (changed) scheduleGalleryRender();
+                    return image;
+                } catch (error) {
+                    if (isCurrent()) {
+                        image.previewError = true;
+                        state.imageLoadErrors++;
+                        console.warn("Could not load preview " + relativePath, error);
+                        updateStatus();
+                    }
+                    return null;
+                } finally {
+                    if (objectUrl) URL.revokeObjectURL(objectUrl);
+                    image.previewPromise = null;
+                    image.previewLoading = false;
+                    if (isCurrent()) {
+                        if (state.previewPaths.has(relativePath)) syncImageCard(image);
+                        if (state.lightboxRelativePath === relativePath) renderLightbox();
+                    }
                 }
-                return String(value).replace(/(["\\])/g, "\\$1");
+            }
+
+            function observeVisiblePreviewFrames(gridTop, visibleItems) {
+                const top = elements.galleryScroll.scrollTop - gridTop;
+                const bottom = top + elements.galleryScroll.clientHeight;
+                const distance = item => Math.max(0, top - item.top - item.height, item.top - bottom);
+                const ordered = visibleItems.slice().sort((a, b) => distance(a) - distance(b));
+                state.previewPaths = new Set(ordered.map(item => item.image.relativePath));
+                prunePreviewQueue(state.previewPaths);
+                releaseUnusedPreviews();
+                for (const item of ordered) {
+                    const image = item.image;
+                    if (image.objectUrl || image.previewError) continue;
+                    const priority = image.relativePath === state.lightboxRelativePath ? PREVIEW_PRIORITY_LIGHTBOX
+                        : distance(item) === 0 ? PREVIEW_PRIORITY_VISIBLE : PREVIEW_PRIORITY_BUFFER;
+                    queuePreviewLoad(image.relativePath, priority, true);
+                }
+                state.previewQueue.sort((a, b) => a.priority - b.priority);
+                pumpPreviewQueue();
             }
 
             function getGalleryVirtualWidth() {
                 const styles = getComputedStyle(elements.galleryScroll);
                 const horizontalPadding = parseFloat(styles.paddingLeft || "0") + parseFloat(styles.paddingRight || "0");
-                return Math.max(220, elements.galleryScroll.clientWidth - horizontalPadding - VIRTUAL_GROUP_PADDING_PX);
+                return Math.max(220, elements.galleryScroll.clientWidth - horizontalPadding);
             }
 
             function getPreviewFrameSize() {
@@ -2527,7 +2597,7 @@
                 const frameWidth = Math.max(32, Math.round((image.width || 200) * scale));
                 const frameHeight = Math.max(32, Math.round((image.height || 150) * scale));
                 return {
-                    width: Math.min(availableWidth, frameWidth + VIRTUAL_PERCENT_CARD_EXTRA_WIDTH),
+                    width: Math.min(availableWidth, Math.max(118, frameWidth + VIRTUAL_PERCENT_CARD_EXTRA_WIDTH)),
                     height: frameHeight + VIRTUAL_PERCENT_CARD_EXTRA_HEIGHT
                 };
             }
@@ -2559,6 +2629,7 @@
                     }
                     const item = {
                         image: images[index],
+                        index,
                         rowIndex,
                         left: columnIndex * (cardWidth + VIRTUAL_GAP_PX),
                         top: rowIndex * rowHeight,
@@ -2601,11 +2672,14 @@
                     const rowIndex = rows.length;
                     const item = {
                         image,
+                        index,
                         rowIndex,
                         left: currentLeft,
                         top: currentTop,
                         width: metrics.width,
-                        height: metrics.height
+                        height: metrics.height,
+                        sourceWidth: image.width,
+                        sourceHeight: image.height
                     };
                     items.push(item);
                     itemByRelativePath.set(image.relativePath, item);
@@ -2635,6 +2709,17 @@
                     : buildPreviewVirtualLayout(images, availableWidth);
             }
 
+            function findVirtualRow(rows, y) {
+                let low = 0;
+                let high = rows.length;
+                while (low < high) {
+                    const mid = (low + high) >>> 1;
+                    if (rows[mid].top + rows[mid].height <= y) low = mid + 1;
+                    else high = mid;
+                }
+                return Math.min(low, rows.length - 1);
+            }
+
             function getVirtualVisibleRange(layout, gridTop) {
                 if (!layout.rows.length) {
                     return { startIndex: 0, endIndex: 0 };
@@ -2642,20 +2727,10 @@
                 const localScrollTop = Math.max(0, elements.galleryScroll.scrollTop - gridTop);
                 const startY = Math.max(0, localScrollTop - VIRTUAL_BUFFER_PX);
                 const endY = localScrollTop + elements.galleryScroll.clientHeight + VIRTUAL_BUFFER_PX;
-                let startRowIndex = 0;
-                while (startRowIndex < layout.rows.length && layout.rows[startRowIndex].top + layout.rows[startRowIndex].height < startY) {
-                    startRowIndex += 1;
-                }
+                const startRowIndex = findVirtualRow(layout.rows, startY);
                 let endRowIndex = startRowIndex;
                 while (endRowIndex < layout.rows.length && layout.rows[endRowIndex].top <= endY) {
                     endRowIndex += 1;
-                }
-                if (startRowIndex >= layout.rows.length) {
-                    const lastRow = layout.rows[layout.rows.length - 1];
-                    return {
-                        startIndex: lastRow.startIndex,
-                        endIndex: lastRow.endIndex + 1
-                    };
                 }
                 const endRow = layout.rows[Math.max(startRowIndex, endRowIndex - 1)];
                 return {
@@ -2669,14 +2744,7 @@
                     return null;
                 }
                 const localScrollTop = Math.max(0, elements.galleryScroll.scrollTop - gridTop);
-                let rowIndex = 0;
-                while (rowIndex < layout.rows.length && layout.rows[rowIndex].top + layout.rows[rowIndex].height <= localScrollTop) {
-                    rowIndex += 1;
-                }
-                if (rowIndex >= layout.rows.length) {
-                    const lastRow = layout.rows[layout.rows.length - 1];
-                    return layout.items[lastRow.startIndex] || null;
-                }
+                const rowIndex = findVirtualRow(layout.rows, localScrollTop);
                 return layout.items[layout.rows[rowIndex].startIndex] || null;
             }
 
@@ -2762,71 +2830,108 @@
                 return true;
             }
 
-            function renderVirtualGalleryWindow(forceRender) {
-                if (!state.virtualGallery) {
-                    return;
+            function syncVirtualCards(grid, visibleItems, start, end) {
+                // Keep decoded images in place across both scrolling and layout updates.
+                const { cards, layout, renderedStartIndex } = state.virtualGallery;
+                for (const [path, card] of cards) {
+                    const item = layout.itemByRelativePath.get(path);
+                    if (!item || item.index < start || item.index >= end) {
+                        card.remove();
+                        cards.delete(path);
+                    }
                 }
-                const grid = elements.galleryScroll.querySelector("#virtualGalleryGrid");
-                if (!grid) {
-                    return;
+                let next = grid.firstElementChild;
+                let earlierSizePending = false;
+                const pendingPaths = state.zoomMode === "percent" && state.sortKey === "path" && state.imageLoading
+                    ? Array.from(state.pendingMetadata.values()) : [];
+                for (const item of visibleItems) {
+                    const path = item.image.relativePath;
+                    let card = cards.get(path);
+                    const needsLayout = !card || renderedStartIndex < 0;
+                    if (!card) {
+                        card = document.createElement("article");
+                        card.className = "image-card virtual-image-card";
+                        card.dataset.imagePath = path;
+                        cards.set(path, card);
+                    }
+                    if (needsLayout) {
+                        card.dataset.rowIndex = item.rowIndex;
+                        card.dataset.zoomMode = state.zoomMode;
+                        card.style.cssText = "left:" + item.left + "px;top:" + item.top + "px;width:" + item.width + "px;min-height:" + item.height + "px;";
+                        if (state.zoomMode === "percent") {
+                            card.style.setProperty("--intrinsic-width", String(item.sourceWidth || 200));
+                            card.style.setProperty("--intrinsic-height", String(item.sourceHeight || 150));
+                        }
+                        if (!earlierSizePending && pendingPaths.some(entry => compareImages(entry, item.image) < 0)) {
+                            earlierSizePending = true;
+                        }
+                        syncImageCard(item.image, earlierSizePending);
+                    }
+                    if (state.zoomMode === "percent" && !item.sourceWidth && !item.image.previewError) earlierSizePending = true;
+                    if (card === next) next = next.nextElementSibling;
+                    else grid.insertBefore(card, next);
                 }
-                const gridTop = grid.offsetTop;
-                const visibleRange = getVirtualVisibleRange(state.virtualGallery.layout, gridTop);
-                if (!forceRender
-                    && state.virtualGallery.renderedStartIndex === visibleRange.startIndex
-                    && state.virtualGallery.renderedEndIndex === visibleRange.endIndex) {
-                    observeVisiblePreviewFrames();
-                    return;
-                }
-                state.virtualGallery.renderedStartIndex = visibleRange.startIndex;
-                state.virtualGallery.renderedEndIndex = visibleRange.endIndex;
-                const visibleItems = state.virtualGallery.layout.items.slice(visibleRange.startIndex, visibleRange.endIndex);
-                grid.style.height = state.virtualGallery.layout.totalHeight + "px";
-                grid.innerHTML = visibleItems.map((item) => {
-                    return buildImageCard(item.image, {
-                        className: "virtual-image-card",
-                        attributes: "data-row-index=\"" + item.rowIndex + "\"",
-                        style: "left: " + item.left + "px; top: " + item.top + "px; width: " + item.width + "px; min-height: " + item.height + "px;"
-                    });
-                }).join("");
-                if (reconcileVisibleRowHeights(grid, visibleItems)) {
-                    const reflowSnapshot = captureGalleryScrollState();
-                    grid.style.height = state.virtualGallery.layout.totalHeight + "px";
-                    grid.innerHTML = state.virtualGallery.layout.items.slice(visibleRange.startIndex, visibleRange.endIndex).map((item) => {
-                        return buildImageCard(item.image, {
-                            className: "virtual-image-card",
-                            attributes: "data-row-index=\"" + item.rowIndex + "\"",
-                            style: "left: " + item.left + "px; top: " + item.top + "px; width: " + item.width + "px; min-height: " + item.height + "px;"
-                        });
-                    }).join("");
-                    applyGalleryScrollState(reflowSnapshot, false);
-                }
-                observeVisiblePreviewFrames();
             }
 
-            function syncImageCard(image) {
-                const card = elements.galleryScroll.querySelector("[data-image-path=\"" + escapeCssValue(image.relativePath) + "\"]");
-                if (!card) {
+            function renderVirtualGalleryWindow() {
+                const gallery = state.virtualGallery;
+                if (!gallery) return;
+                const grid = elements.galleryScroll.querySelector("#virtualGalleryGrid");
+                if (!grid) return;
+                const gridTop = grid.offsetTop;
+                const { layout, renderedStartIndex: oldStart, renderedEndIndex: oldEnd } = gallery;
+                const { startIndex: start, endIndex: end } = getVirtualVisibleRange(layout, gridTop);
+                const visibleItems = layout.items.slice(start, end);
+                if (oldStart !== start || oldEnd !== end) {
+                    syncVirtualCards(grid, visibleItems, start, end);
+                    gallery.renderedStartIndex = start;
+                    gallery.renderedEndIndex = end;
+                    if (reconcileVisibleRowHeights(grid, visibleItems)) {
+                        const reflowSnapshot = captureGalleryScrollState();
+                        grid.style.height = layout.totalHeight + "px";
+                        visibleItems.forEach((item, index) => {
+                            const card = grid.children[index];
+                            card.style.top = item.top + "px";
+                            card.style.minHeight = item.height + "px";
+                        });
+                        applyGalleryScrollState(reflowSnapshot, false);
+                    }
+                }
+                observeVisiblePreviewFrames(gridTop, visibleItems);
+            }
+
+            function syncImageCard(image, earlierSizePending = false) {
+                const card = state.virtualGallery?.cards.get(image.relativePath);
+                if (!card) return;
+                const item = state.virtualGallery.layout.itemByRelativePath.get(image.relativePath);
+                // A measurement may finish between frames or while the card is off screen.
+                // Never put the new photo into the old, estimated column.
+                if (state.zoomMode === "percent" && !image.previewError && (!item.sourceWidth || !item.sourceHeight ||
+                    item.sourceWidth !== image.width || item.sourceHeight !== image.height)) {
+                    card.style.visibility = "hidden";
+                    if (image.width && image.height) scheduleGalleryRender();
                     return;
                 }
-                card.style.setProperty("--intrinsic-width", String(image.width || 200));
-                card.style.setProperty("--intrinsic-height", String(image.height || 150));
+                // A faster photo can otherwise flash in the wrong row while a preceding
+                // photo is measured. Reveal it on the next settled layout or after a short wait.
+                if (earlierSizePending && !card.firstElementChild && !image.previewError) {
+                    card.style.visibility = "hidden";
+                    card.revealTimer ||= setTimeout(() => {
+                        card.revealTimer = 0;
+                        if (!card.firstElementChild && state.virtualGallery?.cards.get(image.relativePath) === card) {
+                            syncImageCard(image);
+                        }
+                    }, MAX_PREVIEW_WAIT_MS);
+                    return;
+                }
+                card.style.visibility = "";
+                if (!card.firstElementChild) card.innerHTML = buildImageCardContent(image);
+                const frame = card.firstElementChild;
+                if (image.objectUrl && !image.previewError && frame.firstElementChild?.getAttribute("src") === image.objectUrl) return;
                 const tooltip = buildImageTooltip(image);
-                card.setAttribute("title", tooltip);
-                const frame = card.querySelector(".image-frame");
-                if (frame) {
-                    frame.innerHTML = buildImageFrameContent(image);
-                    frame.setAttribute("title", "Open preview\n" + tooltip);
-                }
-                const title = card.querySelector(".image-title");
-                if (title) {
-                    title.setAttribute("title", image.relativePath);
-                }
-                const meta = card.querySelector(".image-meta");
-                if (meta) {
-                    meta.textContent = buildImageMetaSummary(image);
-                    meta.setAttribute("title", tooltip);
-                }
+                card.title = tooltip;
+                frame.title = "Open preview\n" + tooltip;
+                frame.innerHTML = buildImageFrameContent(image);
             }
 
             function isEditableElement(target) {
@@ -2876,106 +2981,122 @@
                 return key === "PageDown" || key === "PageUp" || key === "Home" || key === "End";
             }
 
-            function ensureImagePreviewLoaded(relativePath, priority) {
-                return queuePreviewLoad(relativePath, Number.isFinite(priority) ? priority : PREVIEW_PRIORITY_BUFFER);
-            }
-
-            function readImageDimensions(file, objectUrl) {
-                return new Promise((resolve) => {
+            function readImageDimensions(objectUrl) {
+                return new Promise((resolve, reject) => {
                     const image = new Image();
+                    const fail = () => reject(new Error("Invalid or unsupported image."));
                     image.onload = () => {
-                        resolve({ width: image.naturalWidth || 0, height: image.naturalHeight || 0 });
+                        if (!image.naturalWidth || !image.naturalHeight) return fail();
+                        resolve({ width: image.naturalWidth, height: image.naturalHeight });
                     };
-                    image.onerror = () => {
-                        resolve({ width: 0, height: 0 });
-                    };
+                    image.onerror = fail;
                     image.src = objectUrl;
                 });
             }
 
             function getSortedVisibleImages() {
-                return getFilteredImages().slice().sort(compareImages);
+                const { images, filterText, sortKey, sortDirection, sortedCache } = state;
+                if (sortedCache && sortedCache.source === images && sortedCache.count === images.length
+                    && sortedCache.filterText === filterText && sortedCache.sortKey === sortKey
+                    && sortedCache.sortDirection === sortDirection) {
+                    return sortedCache.result;
+                }
+                const result = getFilteredImages();
+                // Never mix unknown dimensions (zero) with measured values. Switch once, when ready.
+                const waitingForSizes = (sortKey === "area" || sortKey === "pixels")
+                    && (state.imageLoading || result.some(image => !image.width && !image.previewError));
+                const effectiveKey = waitingForSizes ? "path" : sortKey;
+                result.sort((left, right) => compareImages(left, right, effectiveKey));
+                state.sortedCache = { source: images, count: images.length, filterText, sortKey, sortDirection, result };
+                return result;
             }
 
             function getFilteredImages() {
                 const filterTokens = splitFilterTokens(state.filterText);
+                if (!filterTokens.length) return state.images.slice();
                 return state.images.filter((image) => {
-                    const candidate = image.relativePath.toLowerCase();
+                    const candidate = image.searchPath ??= image.relativePath.toLowerCase();
                     return filterTokens.every((token) => candidate.includes(token));
                 });
             }
 
-            function compareImages(left, right) {
+            function compareImages(left, right, key = state.sortKey) {
                 const direction = state.sortDirection === "desc" ? -1 : 1;
                 let comparison = 0;
-                if (state.sortKey === "path") {
-                    comparison = left.relativePath.localeCompare(right.relativePath, undefined, { sensitivity: "base" });
-                } else if (state.sortKey === "modified") {
-                    comparison = (left.modifiedMs - right.modifiedMs) || left.relativePath.localeCompare(right.relativePath, undefined, { sensitivity: "base" });
-                } else if (state.sortKey === "created") {
-                    comparison = (left.createdMs - right.createdMs) || left.relativePath.localeCompare(right.relativePath, undefined, { sensitivity: "base" });
-                } else if (state.sortKey === "area") {
-                    comparison = (left.area - right.area) || (left.longestEdge - right.longestEdge) || left.relativePath.localeCompare(right.relativePath, undefined, { sensitivity: "base" });
-                } else if (state.sortKey === "pixels") {
-                    comparison = (left.longestEdge - right.longestEdge) || (left.area - right.area) || left.relativePath.localeCompare(right.relativePath, undefined, { sensitivity: "base" });
-                } else if (state.sortKey === "bytes") {
-                    comparison = (left.bytes - right.bytes) || left.relativePath.localeCompare(right.relativePath, undefined, { sensitivity: "base" });
+                if (key === "modified") {
+                    comparison = left.modifiedMs - right.modifiedMs;
+                } else if (key === "created") {
+                    comparison = left.createdMs - right.createdMs;
+                } else if (key === "area") {
+                    comparison = (left.area - right.area) || (left.longestEdge - right.longestEdge);
+                } else if (key === "pixels") {
+                    comparison = (left.longestEdge - right.longestEdge) || (left.area - right.area);
+                } else if (key === "bytes") {
+                    comparison = left.bytes - right.bytes;
                 }
-                return comparison * direction;
+                return (comparison || comparePaths(left.folderPath, right.folderPath)
+                    || comparePaths(left.relativePath, right.relativePath)) * direction;
             }
 
-            function groupImages(images) {
-                if (state.flatten) {
-                    return [{
-                        key: "flat",
-                        title: state.selectedFolderPath ? state.selectedFolderPath : (state.currentDirectoryName || "All images"),
-                        description: images.length + " image" + (images.length === 1 ? "" : "s"),
-                        images
-                    }];
+            function syncFolderButtons(container, folders) {
+                // Keep the same button through pointerdown, count updates and click.
+                const tree = container === elements.folderTree;
+                const existing = new Map(Array.from(container.children, node => [node.dataset.folderSelect, node]));
+                let next = container.firstElementChild;
+                for (const folder of folders) {
+                    const path = folder.path;
+                    const label = getFolderLabel(path);
+                    let button = existing.get(path);
+                    if (button) {
+                        existing.delete(path);
+                    } else {
+                        button = document.createElement("button");
+                        button.type = "button";
+                        button.className = tree ? "folder-button" : "folder-nav-button";
+                        button.dataset.folderSelect = path;
+                        if (tree) {
+                            button.style.setProperty("--indent", folder.depth);
+                            button.innerHTML = '<span class="folder-label"><span class="folder-name"></span><span class="folder-meta"></span></span>';
+                        }
+                    }
+                    if (tree) {
+                        button.classList.toggle("active", path === state.selectedFolderPath);
+                        const name = button.firstElementChild.firstElementChild;
+                        if (name.textContent !== label) name.textContent = label;
+                    }
+                    const target = tree ? button.firstElementChild.lastElementChild : button;
+                    const caption = tree
+                        ? (path || "/") + " | " + folder.totalImageCount + " image" + (folder.totalImageCount === 1 ? "" : "s") + (state.treeLoading ? " scanned so far" : "")
+                        : label + " (" + folder.totalImageCount + ")";
+                    if (target.textContent !== caption) target.textContent = caption;
+                    if (button === next) next = next.nextElementSibling;
+                    else container.insertBefore(button, next);
                 }
-
-                return [{
-                    key: state.selectedFolderPath || "root",
-                    title: getFolderLabel(state.selectedFolderPath),
-                    description: images.length + " image" + (images.length === 1 ? "" : "s") + " in this folder",
-                    images
-                }];
+                for (const obsolete of existing.values()) obsolete.remove();
             }
 
             function renderFolderNavigator() {
-                if (!state.currentHandle) {
-                    elements.folderNavigator.innerHTML = "";
-                    elements.folderNavigator.classList.add("hidden");
+                if (state.browsePointerId !== null) {
+                    state.pendingFolderUpdate = true;
                     return;
                 }
-                elements.folderNavigator.classList.remove("hidden");
-                const currentPath = state.selectedFolderPath;
-                const childFolders = getDirectChildFolders(currentPath);
-                const siblingFolders = getSiblingFolders(currentPath);
-                elements.folderNavigator.innerHTML = (siblingFolders.length
-                        ? "<div class=\"folder-nav-group\"><span class=\"folder-nav-label\">Siblings</span><div class=\"folder-nav-buttons\">" + siblingFolders.map((folder) => "<button class=\"folder-nav-button\" type=\"button\" data-folder-select=\"" + escapeHtml(folder.path) + "\">" + escapeHtml(getFolderLabel(folder.path)) + " (" + folder.totalImageCount + ")</button>").join("") + "</div></div>"
-                        : "")
-                    + (childFolders.length
-                        ? "<div class=\"folder-nav-group\"><span class=\"folder-nav-label\">Subfolders</span><div class=\"folder-nav-buttons\">" + childFolders.map((folder) => "<button class=\"folder-nav-button\" type=\"button\" data-folder-select=\"" + escapeHtml(folder.path) + "\">" + escapeHtml(getFolderLabel(folder.path)) + " (" + folder.totalImageCount + ")</button>").join("") + "</div></div>"
-                        : "<div class=\"folder-nav-group\"><span class=\"folder-nav-label\">Subfolders</span><span class=\"hint\">No subfolders here.</span></div>");
+                const childFolders = getDirectChildFolders(state.selectedFolderPath);
+                const siblingFolders = getSiblingFolders(state.selectedFolderPath);
+                elements.folderNavigator.classList.toggle("hidden", !childFolders.length && !siblingFolders.length);
+                elements.siblingFolders.parentElement.classList.toggle("hidden", !siblingFolders.length);
+                elements.childFolders.parentElement.classList.toggle("hidden", !childFolders.length);
+                syncFolderButtons(elements.siblingFolders, siblingFolders);
+                syncFolderButtons(elements.childFolders, childFolders);
             }
 
-            function buildImageCard(image, options) {
-                const relativeFolder = image.folderPath || ".";
-                const extraClass = options && options.className ? " " + options.className : "";
-                const attributes = options && options.attributes ? " " + options.attributes : "";
-                const inlineStyle = (options && options.style ? options.style + " " : "")
-                    + "--intrinsic-width: " + (image.width || 200) + "; --intrinsic-height: " + (image.height || 150) + ";";
-                const tooltip = buildImageTooltip(image);
-                const folderTarget = relativeFolder === "." ? "" : image.folderPath;
-                return "<article class=\"image-card" + extraClass + "\" data-image-path=\"" + escapeHtml(image.relativePath) + "\" data-zoom-mode=\"" + escapeHtml(state.zoomMode) + "\"" + attributes + " style=\"" + inlineStyle + "\" title=\"" + escapeHtml(tooltip) + "\">"
-                    + "<div class=\"image-frame\" data-lightbox-path=\"" + escapeHtml(image.relativePath) + "\" data-relative-path=\"" + escapeHtml(image.relativePath) + "\" title=\"" + escapeHtml("Open preview\n" + tooltip) + "\">" + buildImageFrameContent(image) + "</div>"
-                    + "<div class=\"image-footer\"><div class=\"image-title\" title=\"" + escapeHtml(tooltip) + "\">" + escapeHtml(image.relativePath) + "</div>"
+            function buildImageCardContent(image) {
+                const path = escapeHtml(image.relativePath);
+                return "<div class=\"image-frame\" data-lightbox-path=\"" + path + "\" data-relative-path=\"" + path + "\"></div>"
+                    + "<div class=\"image-footer\"><div class=\"image-title\">" + path + "</div>"
                     + "<div class=\"image-actions\">"
-                    + "<button type=\"button\" data-open-path=\"" + escapeHtml(image.relativePath) + "\" aria-label=\"Open image file\" title=\"Open image file\"><span class=\"image-action-icon\" aria-hidden=\"true\">&#128269;</span></button>"
-                    + "<button type=\"button\" data-folder-path=\"" + escapeHtml(folderTarget) + "\" aria-label=\"Open image folder\" title=\"Open image folder\"><span class=\"image-action-icon\" aria-hidden=\"true\">&#128193;</span></button>"
-                    + "</div></div>"
-                    + "</article>";
+                    + "<button type=\"button\" data-open-path=\"" + path + "\" aria-label=\"Open image file\" title=\"Open image file\"><span class=\"image-action-icon\" aria-hidden=\"true\">&#128269;</span></button>"
+                    + "<button type=\"button\" data-folder-path=\"" + escapeHtml(image.folderPath || "") + "\" aria-label=\"Open image folder\" title=\"Open image folder\"><span class=\"image-action-icon\" aria-hidden=\"true\">&#128193;</span></button>"
+                    + "</div></div>";
             }
 
             function renderRecentList() {
@@ -2995,7 +3116,7 @@
             }
 
             function getVisibleFoldersForTree() {
-                const sortedFolders = state.folders.slice().sort((left, right) => left.path.localeCompare(right.path));
+                const sortedFolders = state.folders.slice().sort((left, right) => comparePaths(left.path, right.path));
                 const filterTokens = splitFilterTokens(state.folderFilterText);
                 if (!filterTokens.length) {
                     return sortedFolders;
@@ -3020,6 +3141,10 @@
             }
 
             function renderFolderTree() {
+                if (state.browsePointerId !== null) {
+                    state.pendingFolderUpdate = true;
+                    return;
+                }
                 if (!state.folders.length) {
                     elements.folderTree.innerHTML = "<div class=\"empty-state\">Load a directory to build the folder tree.</div>";
                     return;
@@ -3029,17 +3154,16 @@
                     elements.folderTree.innerHTML = "<div class=\"empty-state\">No folders match the current folder filter.</div>";
                     return;
                 }
-                elements.folderTree.innerHTML = visibleFolders.map((folder) => {
-                    const activeClass = folder.path === state.selectedFolderPath ? " active" : "";
-                    const label = folder.path === "" ? (state.currentDirectoryName || "Root") : getFolderLabel(folder.path);
-                    const caption = folder.path === "" ? "/" : folder.path;
-                    return "<button class=\"folder-button" + activeClass + "\" type=\"button\" data-folder-select=\"" + escapeHtml(folder.path) + "\" style=\"--indent: " + folder.depth + ";\">"
-                        + "<span class=\"folder-label\"><span class=\"folder-name\">" + escapeHtml(label) + "</span><span class=\"folder-meta\">" + escapeHtml(caption) + " | " + folder.totalImageCount + " image" + (folder.totalImageCount === 1 ? "" : "s") + (state.treeLoading ? " scanned so far" : "") + "</span></span>"
-                        + "</button>";
-                }).join("");
+                syncFolderButtons(elements.folderTree, visibleFolders);
             }
 
             function renderGallery(options) {
+                if (state.browsePointerId !== null && options?.preserveScroll) {
+                    state.pendingGalleryUpdate = true;
+                    return;
+                }
+                document.body.classList.toggle("directory-open", Boolean(state.currentHandle));
+                elements.sortHint.classList.toggle("hidden", state.sortKey !== "created");
                 const restoreSnapshot = options && options.restoreSnapshot ? options.restoreSnapshot : null;
                 const preserveScroll = Boolean(options && options.preserveScroll);
                 const scrollSnapshot = restoreSnapshot || (preserveScroll ? captureGalleryScrollState() : null);
@@ -3054,12 +3178,21 @@
                     return;
                 }
                 const filteredImages = getSortedVisibleImages();
-                const groups = groupImages(filteredImages);
-                renderFolderNavigator();
-                elements.galleryTitle.innerHTML = buildFolderBreadcrumbs(state.selectedFolderPath);
-                elements.gallerySubtitle.textContent = filteredImages.length + " image" + (filteredImages.length === 1 ? "" : "s") + " visible" + (state.flatten ? " from this subtree." : " directly in the current folder.") + (state.imageLoading ? " Reading file list in the background..." : " Previews load when visible.");
+                const sortByDimensions = state.sortKey === "area" || state.sortKey === "pixels";
+                state.dimensionQueue = sortByDimensions && !state.imageLoading
+                    ? filteredImages.filter(image => !image.width && !image.previewError)
+                    : [];
+                state.measuringDimensions = state.dimensionQueue.length > 0;
+                const breadcrumbs = buildFolderBreadcrumbs(state.selectedFolderPath);
+                if (elements.galleryTitle.innerHTML !== breadcrumbs) elements.galleryTitle.innerHTML = breadcrumbs;
+                elements.gallerySubtitle.textContent = filteredImages.length + " image" + (filteredImages.length === 1 ? "" : "s") + " visible" + (state.flatten ? " from this subtree." : " directly in the current folder.")
+                    + (state.imageLoading ? " Reading file list in the background..." : state.measuringDimensions ? " Reading dimensions. Showing path order until ready." : " Previews load when visible.");
                 if (!filteredImages.length) {
                     state.virtualGallery = null;
+                    state.previewFiles.clear();
+                    state.previewPaths.clear();
+                    prunePreviewQueue(state.previewPaths);
+                    releaseUnusedPreviews();
                     elements.galleryScroll.innerHTML = state.imageLoading
                         ? "<div class=\"empty-state\">Reading image names and metadata from the current " + (state.flatten ? "subtree" : "folder") + "...</div>"
                         : "<div class=\"empty-state\">No images match the current folder and filter.</div>";
@@ -3067,20 +3200,26 @@
                     restoreGalleryScrollState(scrollSnapshot, true);
                     return;
                 }
-                const primaryGroup = groups[0];
                 state.virtualGallery = {
-                    layout: buildVirtualGalleryLayout(primaryGroup.images),
+                    images: filteredImages,
+                    layout: buildVirtualGalleryLayout(filteredImages),
+                    cards: state.virtualGallery?.cards || new Map(),
                     renderedStartIndex: -1,
                     renderedEndIndex: -1
                 };
-                elements.galleryScroll.innerHTML = (state.imageLoading ? "<div class=\"hint\">Reading file list in the background. Visible cards load first, then the off-screen buffer.</div>" : "<div class=\"hint\">Visible cards load first. Off-screen previews stay deferred.</div>")
-                    + "<section class=\"group-card\">"
-                    + "<div class=\"group-head\"><h3>" + escapeHtml(primaryGroup.title) + "</h3><div class=\"group-meta\">" + escapeHtml(primaryGroup.description) + "</div></div>"
-                    + "<div id=\"virtualGalleryGrid\" class=\"virtual-grid\" data-zoom-mode=\"" + escapeHtml(state.zoomMode) + "\"></div>"
-                    + "</section>";
-                renderVirtualGalleryWindow(true);
+                let grid = elements.galleryScroll.querySelector("#virtualGalleryGrid");
+                if (!grid) {
+                    grid = document.createElement("div");
+                    grid.id = "virtualGalleryGrid";
+                    grid.className = "virtual-grid";
+                    elements.galleryScroll.replaceChildren(grid);
+                }
+                grid.style.height = state.virtualGallery.layout.totalHeight + "px";
+                if (scrollSnapshot) applyGalleryScrollState(scrollSnapshot, false);
+                else elements.galleryScroll.scrollTop = 0;
+                renderVirtualGalleryWindow();
+                state.previewFiles.clear();
                 renderLightbox();
-                restoreGalleryScrollState(scrollSnapshot, true);
             }
 
             function updateStatus(message) {
@@ -3091,7 +3230,8 @@
                 }
                 const folderLabel = state.selectedFolderPath || "/";
                 elements.directorySummary.textContent = "Directory: " + state.currentDirectoryName + " | " + state.images.length + " image" + (state.images.length === 1 ? "" : "s");
-                elements.selectionSummary.textContent = message || "Folder: " + folderLabel + " | sort " + state.sortKey + " " + state.sortDirection + (state.flatten ? " | flat" : " | grouped") + (state.treeLoading ? " | scanning tree" : "") + (state.imageLoading ? " | reading file list" : " | previews on demand") + (state.imageLoadErrors ? " | unreadable images: " + state.imageLoadErrors : "");
+                elements.selectionSummary.textContent = message || "Folder: " + folderLabel + " | sort " + state.sortKey + " " + state.sortDirection + (state.flatten ? " | flat" : " | grouped") + (state.treeLoading ? " | scanning tree" : "") + (state.imageLoading ? " | reading file list" : " | previews on demand") + (state.imageLoadErrors ? " | unreadable images: " + state.imageLoadErrors : "")
+                    + (state.unreadableFolders.size ? " | unreadable folders: " + state.unreadableFolders.size : "");
             }
 
             async function openImageByRelativePath(relativePath) {
@@ -3106,8 +3246,9 @@
             }
 
             function getLightboxContext() {
-                const images = getSortedVisibleImages();
-                const index = images.findIndex((image) => image.relativePath === state.lightboxRelativePath);
+                const gallery = state.virtualGallery;
+                const images = gallery ? gallery.images : [];
+                const index = gallery?.layout.itemByRelativePath.get(state.lightboxRelativePath)?.index ?? -1;
                 return {
                     images,
                     index,
@@ -3189,11 +3330,6 @@
                 elements.lightboxImage.style.setProperty("--lightbox-top", (padding.top + offsetY) + "px");
             }
 
-            function resetLightboxZoom() {
-                const context = getLightboxContext();
-                state.lightboxZoomPercent = getAutoLightboxZoomPercent(context.image);
-            }
-
             function updateLightboxZoomReadout() {
                 const roundedZoom = Math.round(state.lightboxZoomPercent || 100);
                 elements.lightboxZoomReadout.textContent = state.lightboxZoomAuto
@@ -3245,10 +3381,107 @@
                 applyLightboxPlacement();
             }
 
+            function cancelLightboxDecode() {
+                const pending = state.lightboxPending;
+                state.lightboxPending = null;
+                if (pending) pending.removeAttribute("src");
+            }
+
+            function finishLightboxTransition() {
+                if (state.lightboxPrevious) {
+                    state.lightboxPrevious.remove();
+                    state.lightboxPrevious = null;
+                }
+                for (const animation of elements.lightboxImage.getAnimations()) animation.cancel();
+            }
+
+            function layoutLightboxImage(image) {
+                if (state.lightboxZoomAuto || !Number.isFinite(state.lightboxZoomPercent)) {
+                    state.lightboxZoomPercent = getAutoLightboxZoomPercent(image);
+                }
+                updateLightboxZoomReadout();
+                const style = elements.lightboxImage.style;
+                style.setProperty("--lightbox-intrinsic-width", String(image.width));
+                style.setProperty("--lightbox-intrinsic-height", String(image.height));
+                style.setProperty("--lightbox-scale", String(state.lightboxZoomPercent));
+                if (state.lightboxZoomAuto) centerLightboxImage();
+                else if (!state.lightboxDrag) restoreLightboxView();
+            }
+
+            async function decodeLightboxImage(image) {
+                const next = new Image();
+                next.className = "lightbox-image";
+                next.draggable = false;
+                next.alt = image.relativePath;
+                state.lightboxPending = next;
+                next.src = image.objectUrl;
+                try {
+                    await next.decode();
+                } catch (error) {
+                    if (state.lightboxPending !== next) return;
+                    state.lightboxPending = null;
+                    image.previewError = true;
+                    state.imageLoadErrors++;
+                    syncImageCard(image);
+                    updateStatus();
+                    renderLightbox();
+                    return;
+                }
+                // A later click or a close may have superseded this decode.
+                if (state.lightboxPending !== next) return;
+                state.lightboxPending = null;
+                finishLightboxTransition();
+                const previous = elements.lightboxImage;
+                previous.removeAttribute("id");
+                previous.setAttribute("aria-hidden", "true");
+                next.id = "lightboxImage";
+                previous.after(next);
+                elements.lightboxImage = next;
+                elements.lightboxMessage.classList.add("hidden");
+                layoutLightboxImage(image);
+
+                if (!previous.hasAttribute("src") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                    previous.remove();
+                    return;
+                }
+                // Keep one opaque layer at all times. Fade any uncovered edges last.
+                state.lightboxPrevious = previous;
+                next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130, easing: "ease-out" });
+                const fade = previous.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 130, duration: 70, fill: "forwards" });
+                fade.onfinish = () => {
+                    previous.remove();
+                    if (state.lightboxPrevious === previous) state.lightboxPrevious = null;
+                };
+            }
+
+            function prepareLightboxPreviews({ images, index, image }) {
+                const nearby = state.lightboxNearby;
+                nearby.clear();
+                if (images.length > 1) {
+                    nearby.add(images[(index + 1) % images.length].relativePath);
+                    nearby.add(images[(index + images.length - 1) % images.length].relativePath);
+                }
+                const displayed = elements.lightboxImage.alt;
+                if (displayed) nearby.add(displayed);
+                prunePreviewQueue(state.previewPaths);
+                releaseUnusedPreviews();
+                if (!image.objectUrl && !image.previewError) {
+                    queuePreviewLoad(image.relativePath, PREVIEW_PRIORITY_LIGHTBOX).catch(handleError);
+                }
+                for (const path of nearby) {
+                    if (path !== displayed) queuePreviewLoad(path, PREVIEW_PRIORITY_VISIBLE).catch(handleError);
+                }
+            }
+
             function closeLightbox() {
                 const returnSnapshot = state.lightboxReturnSnapshot;
                 state.lightboxOpen = false;
                 state.lightboxRelativePath = "";
+                cancelLightboxDecode();
+                finishLightboxTransition();
+                state.lightboxNearby.clear();
+                prunePreviewQueue(state.previewPaths);
+                releaseUnusedPreviews();
                 state.pendingGalleryRestoreSnapshot = returnSnapshot;
                 state.lightboxReturnSnapshot = null;
                 state.lightboxZoomAuto = true;
@@ -3281,6 +3514,9 @@
                     return;
                 }
                 const image = context.image;
+                // Fit requires the actual viewport dimensions, including when fullscreen is unavailable.
+                elements.lightbox.classList.remove("hidden");
+                document.body.classList.add("lightbox-open");
                 const countLabel = (context.index + 1) + " / " + context.images.length;
                 const dimensionLabel = image.width > 0 && image.height > 0
                     ? image.width + " x " + image.height
@@ -3290,31 +3526,29 @@
                 elements.lightboxSubtitle.textContent = image.relativePath + " | " + dimensionLabel + " | " + formatBytes(image.bytes);
                 elements.lightboxCounter.textContent = countLabel + " | Use Left/Right arrows, mouse wheel, or the buttons.";
                 elements.lightboxScaleSelect.value = String(state.lightboxScale);
-                if (state.lightboxZoomAuto || !Number.isFinite(state.lightboxZoomPercent) || state.lightboxZoomPercent <= 0) {
-                    resetLightboxZoom();
-                }
-                updateLightboxZoomReadout();
-                if (image.objectUrl) {
-                    elements.lightboxImage.src = image.objectUrl;
-                } else {
-                    elements.lightboxImage.removeAttribute("src");
-                    ensureImagePreviewLoaded(image.relativePath).catch(handleError);
-                }
-                elements.lightboxImage.alt = image.relativePath;
-                elements.lightboxImage.style.setProperty("--lightbox-intrinsic-width", String(image.width || 200));
-                elements.lightboxImage.style.setProperty("--lightbox-intrinsic-height", String(image.height || 150));
-                elements.lightboxImage.style.setProperty("--lightbox-scale", String(state.lightboxZoomPercent));
-                elements.lightbox.classList.remove("hidden");
-                document.body.classList.add("lightbox-open");
                 const disableNavigation = context.images.length <= 1;
                 elements.lightboxPrevButton.disabled = disableNavigation;
                 elements.lightboxNextButton.disabled = disableNavigation;
                 elements.lightboxPrevSideButton.disabled = disableNavigation;
                 elements.lightboxNextSideButton.disabled = disableNavigation;
-                if (state.lightboxZoomAuto) {
-                    centerLightboxImage();
-                } else if (!state.lightboxDrag) {
-                    restoreLightboxView();
+                if (state.lightboxPending && state.lightboxPending.alt !== image.relativePath) cancelLightboxDecode();
+                prepareLightboxPreviews(context);
+                if (image.previewError) {
+                    finishLightboxTransition();
+                    elements.lightboxImage.removeAttribute("src");
+                    elements.lightboxImage.alt = "";
+                    elements.lightboxSubtitle.textContent += " | Preview unavailable";
+                    elements.lightboxMessage.textContent = "Preview unavailable.";
+                    elements.lightboxMessage.classList.remove("hidden");
+                } else if (image.objectUrl && elements.lightboxImage.src === image.objectUrl) {
+                    layoutLightboxImage(image);
+                } else {
+                    elements.lightboxZoomReadout.textContent = "Loading…";
+                    if (!elements.lightboxImage.hasAttribute("src")) {
+                        elements.lightboxMessage.textContent = "Loading…";
+                        elements.lightboxMessage.classList.remove("hidden");
+                    }
+                    if (image.objectUrl && !state.lightboxPending) decodeLightboxImage(image).catch(handleError);
                 }
             }
 
@@ -3338,11 +3572,13 @@
 
             function stepLightbox(direction) {
                 const context = getLightboxContext();
-                if (!context.images.length || context.index < 0) {
+                if (context.images.length < 2 || context.index < 0) {
                     return;
                 }
                 const nextIndex = (context.index + direction + context.images.length) % context.images.length;
                 state.lightboxRelativePath = context.images[nextIndex].relativePath;
+                state.lightboxDrag = null;
+                elements.lightboxImageWrap.classList.remove("dragging");
                 state.lightboxZoomAuto = true;
                 state.lightboxZoomPercent = NaN;
                 state.lightboxView = null;
@@ -3350,6 +3586,24 @@
             }
 
             function attachEventListeners() {
+                // New entries can sort ahead of the pressed target. Keep it still until click.
+                document.addEventListener("pointerdown", event => {
+                    if (event.isPrimary && event.button === 0 && event.target.closest("[data-folder-select], [data-image-path]")) {
+                        state.browsePointerId = event.pointerId;
+                    }
+                }, true);
+                const finishBrowsePress = event => {
+                    if (state.browsePointerId === null || (event.type !== "blur" && event.pointerId !== state.browsePointerId)) return;
+                    state.browsePointerId = null;
+                    if (state.pendingFolderUpdate) scheduleFolderRender();
+                    if (state.pendingGalleryUpdate) scheduleGalleryRender();
+                    state.pendingFolderUpdate = false;
+                    state.pendingGalleryUpdate = false;
+                };
+                window.addEventListener("pointerup", finishBrowsePress, true);
+                window.addEventListener("pointercancel", finishBrowsePress, true);
+                window.addEventListener("blur", finishBrowsePress);
+
                 elements.openDirectoryButton.addEventListener("click", () => {
                     openDirectoryPicker().catch(handleError);
                 });
@@ -3514,7 +3768,7 @@
                 elements.lightboxPrevSideButton.addEventListener("click", () => stepLightbox(-1));
                 elements.lightboxNextSideButton.addEventListener("click", () => stepLightbox(1));
                 elements.lightboxImageWrap.addEventListener("pointerdown", (event) => {
-                    if (!state.lightboxOpen || event.button !== 0) {
+                    if (!state.lightboxOpen || event.button !== 0 || elements.lightboxImage.alt !== state.lightboxRelativePath) {
                         return;
                     }
                     const currentView = state.lightboxView || { offsetX: 0, offsetY: 0 };
@@ -3555,7 +3809,7 @@
                     event.preventDefault();
                     resetLightboxToFit();
                 });
-                elements.lightboxImage.addEventListener("dragstart", (event) => {
+                elements.lightboxImageWrap.addEventListener("dragstart", (event) => {
                     event.preventDefault();
                 });
                 elements.lightboxViewport.addEventListener("wheel", (event) => {
@@ -3564,6 +3818,7 @@
                     }
                     if (event.ctrlKey) {
                         event.preventDefault();
+                        if (elements.lightboxImage.alt !== state.lightboxRelativePath) return;
                         state.lightboxZoomAuto = false;
                         const currentZoom = Number.isFinite(state.lightboxZoomPercent) && state.lightboxZoomPercent > 0
                             ? state.lightboxZoomPercent
@@ -3603,7 +3858,9 @@
                 document.addEventListener("drop", (event) => {
                     event.preventDefault();
                     elements.dropZone.classList.remove("drag-over");
+                    const version = ++state.openDirectoryVersion;
                     extractDroppedDirectory(event).then((handle) => {
+                        if (version !== state.openDirectoryVersion) return;
                         if (!handle) {
                             throw new Error("Drop a directory, not a file.");
                         }
@@ -3652,6 +3909,7 @@
                         closeLightbox();
                         return;
                     }
+                    if (isEditableElement(event.target)) return;
                     if (event.key === "ArrowLeft") {
                         event.preventDefault();
                         stepLightbox(-1);

@@ -582,172 +582,79 @@
                 display: grid;
             }
 
+            .app,
             .layout,
             .preview,
             .workspace {
                 display: block;
+                min-height: 0;
                 padding: 0;
                 border: 0;
                 box-shadow: none;
-            }
-
-            .workspace {
                 overflow: visible;
             }
 
             .print-sheet {
                 display: grid;
-                gap: 4mm;
+                grid-template-columns: repeat(var(--print-columns), minmax(0, 1fr));
+                grid-auto-rows: minmax(0, 1fr);
+                gap: 2mm;
                 width: 100%;
-            }
-
-            .print-sheet.count-1 {
-                grid-template-columns: 1fr;
-            }
-
-            .print-sheet.count-4,
-            .print-sheet.count-6 {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-
-            .print-sheet.count-9,
-            .print-sheet.count-12 {
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-            }
-
-            .print-sheet.count-16,
-            .print-sheet.count-20 {
-                grid-template-columns: repeat(4, minmax(0, 1fr));
-            }
-
-            .print-sheet.count-25 {
-                grid-template-columns: repeat(5, minmax(0, 1fr));
+                /* A4 with 8 mm margins and 1 mm for rounding. */
+                height: 280mm;
             }
 
             .print-card {
-                border: 1px solid #999;
-                padding: 3mm;
                 display: grid;
-                grid-template-rows: auto auto;
-                gap: 2.5mm;
-                align-content: start;
-                justify-items: stretch;
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
-
-            .print-sheet.count-1 .print-card {
-                min-height: 260mm;
-            }
-
-            .print-sheet.count-4 .print-card {
-                min-height: 132mm;
-            }
-
-            .print-sheet.count-6 .print-card {
-                min-height: 86mm;
-            }
-
-            .print-sheet.count-9 .print-card {
-                min-height: 86mm;
-            }
-
-            .print-sheet.count-12 .print-card {
-                min-height: 63mm;
-            }
-
-            .print-sheet.count-16 .print-card,
-            .print-sheet.count-20 .print-card,
-            .print-sheet.count-25 .print-card {
-                min-height: 50mm;
+                grid-template-rows: minmax(0, 1fr) auto;
+                min-height: 0;
+                min-width: 0;
+                gap: 1.5mm;
                 padding: 2mm;
-                gap: 1.2mm;
+                border: 1px solid #999;
+                break-inside: avoid;
             }
 
-            .print-card .print-board-stage {
-                width: min(100%, var(--print-board-size, 100%));
-                max-width: 100%;
-                margin: 0 auto;
-                aspect-ratio: 1 / 1;
-                align-self: start;
-                justify-self: center;
+            .print-board-stage {
+                container-type: size;
+                display: grid;
+                place-items: center;
+                min-height: 0;
+                min-width: 0;
             }
 
-            .print-sheet.count-1 .print-board-stage {
-                --print-board-size: 160mm;
-            }
-
-            .print-sheet.count-4 .print-board-stage {
-                --print-board-size: 84mm;
-            }
-
-            .print-sheet.count-6 .print-board-stage {
-                --print-board-size: 60mm;
-            }
-
-            .print-sheet.count-9 .print-board-stage {
-                --print-board-size: 53mm;
-            }
-
-            .print-sheet.count-12 .print-board-stage {
-                --print-board-size: 40mm;
-            }
-
-            .print-sheet.count-16 .print-board-stage,
-            .print-sheet.count-20 .print-board-stage {
-                --print-board-size: 32mm;
-            }
-
-            .print-sheet.count-25 .print-board-stage {
-                --print-board-size: 27mm;
-            }
-
-            .board {
-                width: 100%;
-                height: 100%;
-                margin: 0;
-                gap: 1px;
+            .print-card .board {
+                /* Match the grid to the space left by the word list, including tall puzzles. */
+                --pitch: min(100cqw / var(--cols), 100cqh / var(--rows));
+                --cell-font: min(24pt, var(--pitch) * 0.6);
+                width: calc(var(--pitch) * var(--cols));
+                height: calc(var(--pitch) * var(--rows));
+                gap: min(1px, var(--pitch) * 0.06);
                 border-width: 1px;
-                padding: 1px;
+                border-radius: 0;
+                padding: 0;
+                print-color-adjust: exact;
             }
 
             .print-card .cell {
-                border-radius: 1px;
+                border-radius: 0;
                 font-weight: 500;
             }
 
             .print-card .section {
-                gap: 1.5mm;
+                gap: 0.8mm;
                 min-width: 0;
+                font-size: var(--word-font);
             }
 
             .print-card .section h2 {
-                font-size: 12pt;
+                font-size: 1.15em;
                 margin: 0;
             }
 
-            .print-sheet.count-16 .section h2,
-            .print-sheet.count-20 .section h2,
-            .print-sheet.count-25 .section h2 {
-                font-size: 10pt;
-            }
-
             .print-word-list {
-                display: block;
-                font-size: 10pt;
-                line-height: 1.2;
-                max-width: 100%;
-                white-space: normal;
-                overflow-wrap: break-word;
-                word-break: normal;
-            }
-
-            .print-sheet.count-9 .print-word-list,
-            .print-sheet.count-12 .print-word-list,
-            .print-sheet.count-16 .print-word-list,
-            .print-sheet.count-20 .print-word-list,
-            .print-sheet.count-25 .print-word-list {
-                font-size: 9pt;
+                line-height: 1.15;
+                overflow-wrap: anywhere;
             }
 
             .cell.solution-word,
@@ -929,7 +836,6 @@ dew</textarea>
     </main>
 
     <script>
-        const alphabet = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ");
         const storageKey = "osmismerkaGenerator.settings.v1";
         const translations = {
             cs: {
@@ -1080,11 +986,8 @@ dew</textarea>
         const state = {
             puzzle: null,
             busy: false,
-            dirtyHistoryActive: false,
             lastGeneratedSettingsKey: "",
-            restoringHistory: false,
             statsTimer: 0,
-            settingsTimer: 0,
             saveTimer: 0,
             printSheet: null,
             generationId: 0,
@@ -1221,48 +1124,19 @@ dew</textarea>
             return JSON.stringify(generationSettings);
         }
 
-        function makeHistoryState(kind, settings = captureSettings()) {
-            return {
-                app: "osmismerka-generator",
-                kind,
-                settings
-            };
-        }
-
-        function replaceHistoryState(kind, settings = captureSettings()) {
-            history.replaceState(makeHistoryState(kind, settings), "");
-        }
-
         function markGeneratedHistory(settings = captureSettings()) {
             const key = generationSettingsKey(settings);
-            const hasPreviousGeneratedState = Boolean(state.lastGeneratedSettingsKey);
-            const changedSinceLastGeneration = key !== state.lastGeneratedSettingsKey;
-
-            if (!hasPreviousGeneratedState) {
-                replaceHistoryState("generated", settings);
-            } else if (state.dirtyHistoryActive || !changedSinceLastGeneration) {
-                replaceHistoryState("generated", settings);
-            } else {
-                history.pushState(makeHistoryState("generated", settings), "");
-            }
-
-            state.lastGeneratedSettingsKey = key;
-            state.dirtyHistoryActive = false;
-        }
-
-        function markDirtyHistory() {
-            if (state.restoringHistory) return;
-
-            const settings = captureSettings();
-            if (generationSettingsKey(settings) === state.lastGeneratedSettingsKey) {
-                return;
-            }
-
-            if (state.dirtyHistoryActive) {
-                replaceHistoryState("dirty", settings);
-            } else {
-                history.pushState(makeHistoryState("dirty", settings), "");
-                state.dirtyHistoryActive = true;
+            const entry = { app: "osmismerka-generator", kind: "generated", settings };
+            try {
+                if (state.lastGeneratedSettingsKey && key !== state.lastGeneratedSettingsKey) {
+                    history.pushState(entry, "");
+                } else {
+                    history.replaceState(entry, "");
+                }
+                state.lastGeneratedSettingsKey = key;
+            } catch (error) {
+                // A history quota or blocked storage must not discard a completed puzzle.
+                console.warn("Could not save word search history.", error);
             }
         }
 
@@ -1303,13 +1177,11 @@ dew</textarea>
 
         function resetSettings() {
             window.clearTimeout(state.statsTimer);
-            window.clearTimeout(state.settingsTimer);
             window.clearTimeout(state.saveTimer);
             clearBoardObserver();
             clearSavedSettings();
             applySettings(defaultSettings);
             state.puzzle = null;
-            state.restoringHistory = false;
             clearPrintSheet();
             updateStats();
             runGenerate();
@@ -1325,15 +1197,11 @@ dew</textarea>
 
         function parseWords(value) {
             const seen = new Set();
-            return value
-                .split(/[\s,;]+/u)
-                .map(normalizeWord)
-                .filter(Boolean)
-                .filter(word => {
-                    if (seen.has(word)) return false;
-                    seen.add(word);
-                    return true;
-                });
+            for (const token of value.split(/[\s,;]+/u)) {
+                const word = normalizeWord(token);
+                if (word) seen.add(word);
+            }
+            return Array.from(seen);
         }
 
         function wordLength(word) {
@@ -1396,53 +1264,43 @@ dew</textarea>
             return row >= 0 && row < rows && col >= 0 && col < cols;
         }
 
-        function inspectPlacement(grid, word, row, col, dir) {
-            const rows = grid.length;
-            const cols = grid[0].length;
-            const letters = Array.from(word);
-            const cells = [];
+        function inspectPlacement(grid, word, row, col, dir, maxNewCells = Infinity) {
+            const letters = typeof word === "string" ? Array.from(word) : word;
+            const last = letters.length - 1;
+            if (!inBounds(row, col, grid.length, grid[0].length)
+                || !inBounds(row + dir.dr * last, col + dir.dc * last, grid.length, grid[0].length)) return null;
+
             let newCells = 0;
-            let overlaps = 0;
-
             for (let index = 0; index < letters.length; index++) {
-                const r = row + dir.dr * index;
-                const c = col + dir.dc * index;
-                if (!inBounds(r, c, rows, cols)) return null;
-                const cell = grid[r][c];
+                const cell = grid[row + dir.dr * index][col + dir.dc * index];
                 if (cell.letter && cell.letter !== letters[index]) return null;
-                cells.push({ row: r, col: c, letter: letters[index] });
-                if (cell.word) overlaps++;
-                else newCells++;
+                if (!cell.word && ++newCells > maxNewCells) return null;
             }
-
-            return { cells, newCells, overlaps, dir };
+            return { newCells, overlaps: letters.length - newCells, dir };
         }
 
-        function findCandidates(grid, word, dirs, rng, maxNewCells, limit) {
-            const rows = grid.length;
-            const cols = grid[0].length;
-            const candidates = [];
+        function shuffledPositions(grid, rng) {
             const positions = [];
-            for (let row = 0; row < rows; row++) {
-                for (let col = 0; col < cols; col++) {
-                    positions.push({ row, col });
-                }
-            }
+            for (let index = 0; index < grid.length * grid[0].length; index++) positions.push(index);
+            return shuffle(positions, rng);
+        }
 
-            for (const pos of shuffle(positions, rng)) {
-                for (const dir of shuffle(dirs, rng)) {
-                    const inspected = inspectPlacement(grid, word, pos.row, pos.col, dir);
-                    if (!inspected) continue;
-                    if (inspected.newCells < 1 || inspected.newCells > maxNewCells) continue;
-                    candidates.push({
-                        word,
-                        row: pos.row,
-                        col: pos.col,
-                        cells: inspected.cells,
-                        newCells: inspected.newCells,
-                        overlaps: inspected.overlaps,
-                        dir: inspected.dir
-                    });
+        function findCandidates(grid, word, dirs, rng, maxNewCells, limit, positions = shuffledPositions(grid, rng)) {
+            const cols = grid[0].length;
+            const letters = Array.from(word);
+            const candidates = [];
+            const start = randomInt(rng, positions.length);
+            const directions = shuffle(dirs, rng);
+            for (let index = 0; index < positions.length; index++) {
+                const pos = positions[(start + index) % positions.length];
+                const row = Math.floor(pos / cols);
+                const col = pos % cols;
+                const first = grid[row][col].letter;
+                if (first && first !== letters[0]) continue;
+                for (const dir of directions) {
+                    const inspected = inspectPlacement(grid, letters, row, col, dir, maxNewCells);
+                    if (!inspected || !inspected.newCells) continue;
+                    candidates.push({ word, row, col, ...inspected });
                     if (limit && candidates.length >= limit) return candidates;
                 }
             }
@@ -1451,22 +1309,19 @@ dew</textarea>
         }
 
         function applyPlacement(grid, placement, source) {
+            // Only the chosen placement needs a list of cells for undo and rendering.
+            const { word, row, col, dir } = placement;
+            const cells = Array.from(word, (letter, index) => ({
+                row: row + dir.dr * index, col: col + dir.dc * index, letter
+            }));
             const changed = [];
-            for (const item of placement.cells) {
+            for (const item of cells) {
                 const cell = grid[item.row][item.col];
-                if (!cell.word) changed.push({ row: item.row, col: item.col });
+                if (!cell.word) changed.push(item);
                 cell.letter = item.letter;
                 cell.word = true;
             }
-            return {
-                word: placement.word,
-                row: placement.row,
-                col: placement.col,
-                dir: placement.dir,
-                cells: placement.cells,
-                changed,
-                source
-            };
+            return { word, row, col, dir, cells, changed, source };
         }
 
         function undoPlacement(grid, applied) {
@@ -1503,15 +1358,15 @@ dew</textarea>
         function directionBalanceScore(dir, counts, dirs, totalPlacements) {
             const key = directionKey(dir);
             const current = counts.get(key) || 0;
-            const values = dirs.map(item => counts.get(directionKey(item)) || 0);
-            const min = Math.min(...values);
-            const max = Math.max(...values);
-            const afterValues = dirs.map(item => {
-                const itemKey = directionKey(item);
-                const count = counts.get(itemKey) || 0;
-                return itemKey === key ? count + 1 : count;
-            });
-            const afterSpread = Math.max(...afterValues) - Math.min(...afterValues);
+            let min = Infinity, max = 0, afterMin = Infinity, afterMax = 0;
+            for (const [itemKey, count] of counts) {
+                min = Math.min(min, count);
+                max = Math.max(max, count);
+                const next = itemKey === key ? count + 1 : count;
+                afterMin = Math.min(afterMin, next);
+                afterMax = Math.max(afterMax, next);
+            }
+            const afterSpread = afterMax - afterMin;
             const expectedAfter = (totalPlacements + 1) / dirs.length;
             const overExpected = Math.max(0, current + 1 - Math.ceil(expectedAfter));
 
@@ -1528,70 +1383,94 @@ dew</textarea>
             return Math.max(...values) - Math.min(...values);
         }
 
-        function placeRequiredWords(grid, words, dirs, rng, placements) {
-            for (const word of words.slice().sort((a, b) => Array.from(b).length - Array.from(a).length)) {
-                const counts = directionCounts(placements, dirs);
-                const candidates = findCandidates(grid, word, dirs, rng, Infinity, 180)
-                    .map(candidate => ({
-                        candidate,
-                        score: candidate.overlaps * 8
-                            - candidate.newCells
-                            + directionBalanceScore(candidate.dir, counts, dirs, placements.length)
-                            + rng()
-                    }))
-                    .sort((a, b) => b.score - a.score);
+        function directionScores(placements, dirs) {
+            const counts = directionCounts(placements, dirs);
+            return new Map(dirs.map(dir => [dir, directionBalanceScore(dir, counts, dirs, placements.length)]));
+        }
+
+        function keepCandidate(best, limit, candidate, score) {
+            if (best.length === limit && score <= best[limit - 1].score) return;
+            let low = 0;
+            let high = best.length;
+            while (low < high) {
+                const mid = (low + high) >>> 1;
+                if (score > best[mid].score) high = mid;
+                else low = mid + 1;
+            }
+            best.splice(low, 0, { candidate, score });
+            if (best.length > limit) best.pop();
+        }
+
+        function placeRequiredWords(grid, words, dirs, rng, placements, remaining, avoidOverlap) {
+            for (const word of words) {
+                const scores = directionScores(placements, dirs);
+                const candidates = [];
+                const maxNewCells = remaining - (words.length - placements.length - 1);
+                for (const candidate of findCandidates(grid, word, dirs, rng, maxNewCells, 180)) {
+                    const score = candidate.overlaps * (avoidOverlap ? -100 : 8) - candidate.newCells
+                        + scores.get(candidate.dir) + rng();
+                    keepCandidate(candidates, 5, candidate, score);
+                }
 
                 if (!candidates.length) return false;
-                const pick = candidates[Math.min(candidates.length - 1, randomInt(rng, Math.min(5, candidates.length)))].candidate;
+                const pick = candidates[randomInt(rng, candidates.length)].candidate;
                 placements.push(applyPlacement(grid, pick, "required"));
+                remaining -= pick.newCells;
             }
             return true;
         }
 
         function optionalCandidates(grid, words, used, dirs, rng, remaining, wideSearch, placements) {
-            const pool = wideSearch
-                ? shuffle(words, rng).slice(0, Math.min(520, words.length))
-                : shuffle(words, rng).slice(0, Math.min(260, words.length));
+            // Share the shuffled grid across words and sample the attempt's private word list in place.
+            const positions = shuffledPositions(grid, rng);
+            const poolSize = Math.min(words.length, wideSearch ? 520 : 260);
+            const limit = wideSearch ? (remaining <= 4 ? 90 : 55) : 4;
             const candidates = [];
-            const counts = directionCounts(placements, dirs);
+            const scores = directionScores(placements, dirs);
 
-            for (const word of pool) {
+            let matchedWords = 0;
+            for (let index = 0; index < poolSize; index++) {
+                const swap = index + randomInt(rng, words.length - index);
+                [words[index], words[swap]] = [words[swap], words[index]];
+                const word = words[index];
                 if (used.has(word)) continue;
-                const found = findCandidates(grid, word, dirs, rng, remaining, remaining <= 8 ? 80 : 16);
+                const found = findCandidates(grid, word, dirs, rng, remaining, remaining <= 8 ? 80 : 16, positions);
                 for (const candidate of found) {
                     const exactBonus = candidate.newCells === remaining ? 900 : 0;
                     const tightBonus = remaining <= 8 ? (candidate.overlaps * 9 - candidate.newCells) : (candidate.newCells * 18 + candidate.overlaps * 3);
-                    candidates.push({
-                        candidate,
-                        score: exactBonus
-                            + tightBonus
-                            + directionBalanceScore(candidate.dir, counts, dirs, placements.length)
-                            + rng()
-                    });
+                    const score = exactBonus + tightBonus + scores.get(candidate.dir) + rng();
+                    keepCandidate(candidates, limit, candidate, score);
                 }
+                if (!wideSearch && found.length && ++matchedWords >= 48) break;
             }
 
-            return candidates.sort((a, b) => b.score - a.score);
+            return candidates;
         }
 
-        function finishWithBacktracking(grid, words, used, dirs, rng, remaining, placements, deadline, depth) {
+        function finishWithBacktracking(grid, words, used, dirs, rng, remaining, placements, search) {
             if (remaining === 0) return true;
-            if (performance.now() > deadline || depth > 8) return false;
+            if (remaining < search.remaining) {
+                search.remaining = remaining;
+                search.best = placements.slice(search.start);
+            }
+            if (!search.budget || used.size === search.totalWords) return false;
 
-            const candidates = optionalCandidates(grid, words, used, dirs, rng, remaining, true, placements).slice(0, remaining <= 4 ? 90 : 55);
+            search.budget--;
+            const candidates = optionalCandidates(grid, words, used, dirs, rng, remaining, true, placements);
             for (const scored of candidates) {
                 const placement = scored.candidate;
                 used.add(placement.word);
                 const applied = applyPlacement(grid, placement, "optional");
                 placements.push(applied);
 
-                if (finishWithBacktracking(grid, words, used, dirs, rng, remaining - placement.newCells, placements, deadline, depth + 1)) {
+                if (finishWithBacktracking(grid, words, used, dirs, rng, remaining - placement.newCells, placements, search)) {
                     return true;
                 }
 
                 placements.pop();
                 undoPlacement(grid, applied);
                 used.delete(placement.word);
+                if (!search.budget) break;
             }
 
             return false;
@@ -1599,20 +1478,26 @@ dew</textarea>
 
         function placeOptionalWords(grid, words, dirs, rng, targetCovered, placements) {
             const used = new Set(placements.map(item => item.word));
-            let covered = countCovered(grid);
-            let remaining = targetCovered - covered;
+            const totalWords = used.size + words.length;
+            let remaining = targetCovered - countCovered(grid);
 
-            while (remaining > 10) {
-                const candidates = optionalCandidates(grid, words, used, dirs, rng, remaining, false, placements).slice(0, 18);
+            while (remaining > 10 && used.size < totalWords) {
+                const candidates = optionalCandidates(grid, words, used, dirs, rng, remaining, false, placements);
                 if (!candidates.length) break;
-                const pick = candidates[Math.min(candidates.length - 1, randomInt(rng, Math.min(4, candidates.length)))].candidate;
+                const pick = candidates[randomInt(rng, candidates.length)].candidate;
                 used.add(pick.word);
                 placements.push(applyPlacement(grid, pick, "optional"));
                 remaining -= pick.newCells;
             }
 
-            if (remaining === 0) return true;
-            return finishWithBacktracking(grid, words, used, dirs, rng, remaining, placements, performance.now() + 95, 0);
+            if (remaining === 0 || used.size === totalWords) return;
+            // A fixed number of expansions keeps a seeded puzzle independent of worker speed.
+            const search = { budget: 32, start: placements.length, totalWords, remaining, best: [] };
+            if (!finishWithBacktracking(grid, words, used, dirs, rng, remaining, placements, search)) {
+                for (const placement of search.best) {
+                    placements.push(applyPlacement(grid, placement, "optional"));
+                }
+            }
         }
 
         function collectOpenCells(grid) {
@@ -1640,22 +1525,23 @@ dew</textarea>
             return extra;
         }
 
-        function clonePuzzleGrid(grid) {
-            return grid.map(row => row.map(cell => ({ ...cell })));
-        }
-
         function buildPuzzle(config, messages = text) {
             const area = config.rows * config.cols;
             const targetCovered = area - config.secretLetters.length;
-            const maxRequiredLength = Math.max(0, ...config.required.map(wordLength));
             const maxLine = Math.max(config.rows, config.cols);
 
             if (!config.secretLetters.length) throw new Error(messages.emptySecret);
             if (config.secretLetters.length >= area) throw new Error(messages.secretTooLong);
             if (config.required.length === 0) throw new Error(messages.needRequired);
-            if (maxRequiredLength > maxLine) throw new Error(messages.requiredTooLong);
+            if (config.required.some(word => wordLength(word) > maxLine)) throw new Error(messages.requiredTooLong);
             if (targetCovered < config.required.length) throw new Error(messages.gridTooSmall);
 
+            const required = config.required.slice().sort((a, b) => wordLength(b) - wordLength(a));
+            if (wordLength(required[0]) + required.length - 1 > targetCovered) throw new Error(messages.gridTooSmall);
+            const optional = config.optional.filter(word => wordLength(word) <= maxLine);
+            const sumLengths = (sum, word) => sum + wordLength(word);
+            const availableLetters = required.reduce(sumLengths, 0) + optional.reduce(sumLengths, 0);
+            const maxCovered = Math.min(targetCovered, availableLetters);
             let best = null;
             const dirs = config.dirs;
             const baseSeed = hashString(config.seed + "|" + config.secretLetters.join("") + "|" + config.required.join(","));
@@ -1664,48 +1550,20 @@ dew</textarea>
                 const rng = mulberry32(baseSeed + attempt * 2654435761);
                 const grid = createGrid(config.rows, config.cols);
                 const placements = [];
-                const optional = shuffle(config.optional, rng).filter(word => wordLength(word) <= maxLine);
+                if (!placeRequiredWords(grid, required, dirs, rng, placements, targetCovered, availableLetters <= targetCovered)) continue;
 
-                if (!placeRequiredWords(grid, config.required, dirs, rng, placements)) continue;
-
-                const coveredAfterRequired = countCovered(grid);
-                if (coveredAfterRequired > targetCovered) continue;
-
-                const exact = placeOptionalWords(grid, optional, dirs, rng, targetCovered, placements);
-                const openCount = area - countCovered(grid);
-                const distance = Math.abs(openCount - config.secretLetters.length);
+                placeOptionalWords(grid, optional.slice(), dirs, rng, maxCovered, placements);
+                const covered = countCovered(grid);
                 const spread = directionSpread(placements, dirs);
-                const isExact = openCount === config.secretLetters.length;
-
-                if (!best || distance < best.distance || (distance === best.distance && spread < best.spread)) {
-                    best = {
-                        grid: clonePuzzleGrid(grid),
-                        placements: placements.map(item => ({ ...item, cells: item.cells.map(cell => ({ ...cell })) })),
-                        distance,
-                        spread,
-                        attempt,
-                        exact: isExact
-                    };
+                if (!best || covered > best.covered || (covered === best.covered && spread < best.spread)) {
+                    // Every attempt owns a fresh grid and placements.
+                    best = { grid, placements, covered, spread, attempt };
                 }
-
-                if (exact && isExact && spread <= 1) {
-                    const extra = fillSecret(grid, config.secretLetters);
-                    return {
-                        grid,
-                        placements,
-                        exact: extra === 0,
-                        extra,
-                        spread,
-                        attemptsUsed: attempt + 1
-                    };
-                }
+                if (covered === maxCovered && spread <= 1) break;
             }
 
             if (!best) throw new Error(messages.requiredFailed);
-            const open = collectOpenCells(best.grid);
-            if (open.length < config.secretLetters.length) {
-                throw new Error(messages.wordsTooMany);
-            }
+            if (best.covered > targetCovered) throw new Error(messages.wordsTooMany);
             const extra = fillSecret(best.grid, config.secretLetters);
             return {
                 grid: best.grid,
@@ -1724,9 +1582,9 @@ dew</textarea>
             const optional = parseWords(els.optional.value)
                 .filter(word => wordLength(word) > 1)
                 .filter(word => !requiredSet.has(word));
-            const rows = Number.parseInt(els.rows.value, 10);
-            const cols = Number.parseInt(els.cols.value, 10);
-            const attempts = Number.parseInt(els.attempts.value, 10);
+            const rows = Math.trunc(Number(els.rows.value));
+            const cols = Math.trunc(Number(els.cols.value));
+            const attempts = Math.trunc(Number(els.attempts.value));
 
             return {
                 secretLetters,
@@ -1750,10 +1608,10 @@ dew</textarea>
             els.statusDetail.textContent = detail;
             els.statusBadge.textContent = badge;
             els.statusBadge.className = "badge " + (kind || "");
+            els.print.disabled = els.export.disabled = !state.puzzle || kind === "running";
         }
 
-        function updateStats() {
-            const config = readConfig();
+        function updateStats(config = readConfig()) {
             els.statSecret.textContent = config.secretLetters.length;
             els.statRequired.textContent = config.required.length;
             els.statOptional.textContent = config.optional.length;
@@ -1762,15 +1620,19 @@ dew</textarea>
             const target = config.rows * config.cols - config.secretLetters.length;
             const maxLine = Math.max(config.rows, config.cols);
             const requiredLetters = config.required.reduce((sum, word) => sum + wordLength(word), 0);
-            const ignoredOptional = config.optional.filter(word => wordLength(word) > maxLine).length;
+            let availableLetters = requiredLetters;
+            let ignoredOptional = 0;
+            for (const word of config.optional) {
+                const length = wordLength(word);
+                if (length > maxLine) ignoredOptional++;
+                else availableLetters += length;
+            }
             const notes = [];
             if (!config.secretLetters.length) notes.push(text.noteEmptySecret);
             if (!config.required.length) notes.push(text.noteMissingRequired);
             if (target <= 0) notes.push(text.noteNoWordSpace);
             if (ignoredOptional) notes.push(text.noteOptionalTooLong(ignoredOptional));
-            if (requiredLetters < target * 0.35 && config.optional.length < 8) {
-                notes.push(text.noteNeedOptional);
-            }
+            if (availableLetters < target) notes.push(text.noteNeedOptional);
 
             els.inputMessage.textContent = notes.length ? notes.join(" ") : text.inputsReady;
             els.inputMessage.className = "message" + (notes.length ? "" : " success");
@@ -1887,8 +1749,8 @@ dew</textarea>
             const canvas = document.createElement("canvas");
             canvas.className = "board-canvas";
             canvas.boardData = { grid, placements, showSolution };
-            canvas.setAttribute("aria-label", "Word search board");
-            window.requestAnimationFrame(() => drawBoardCanvas(canvas));
+            canvas.setAttribute("aria-label", text.appTitle);
+            if (!window.ResizeObserver) window.requestAnimationFrame(() => drawBoardCanvas(canvas));
             return canvas;
         }
 
@@ -1910,7 +1772,8 @@ dew</textarea>
             board.className = "board";
             board.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
             board.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
-            board.style.setProperty("--cell-font", `${Math.max(6, Math.min(16, 280 / Math.max(rows, cols))).toFixed(2)}px`);
+            board.style.setProperty("--rows", rows);
+            board.style.setProperty("--cols", cols);
 
             for (const row of grid) {
                 for (const cell of row) {
@@ -1942,11 +1805,8 @@ dew</textarea>
         }
 
         function makePrintBoardStage(grid) {
-            const rows = grid.length;
-            const cols = grid[0].length;
             const boardStage = document.createElement("div");
             boardStage.className = "print-board-stage";
-            boardStage.style.aspectRatio = `${cols} / ${rows}`;
             boardStage.append(makePrintBoard(grid));
             return boardStage;
         }
@@ -1977,8 +1837,7 @@ dew</textarea>
         }
 
         function preparePrintSheet() {
-            if (!state.puzzle) return;
-            clearPrintSheet();
+            if (!state.puzzle || state.printSheet) return;
             state.printSheet = makePrintSheet(state.puzzle, getUsedWords(state.puzzle));
             els.workspace.append(state.printSheet);
         }
@@ -1986,17 +1845,21 @@ dew</textarea>
         function makePrintSheet(puzzle, words) {
             const count = getPrintCount();
             const sheet = document.createElement("div");
-            sheet.className = `print-sheet print-only count-${count}`;
+            sheet.className = "print-sheet print-only";
+            const columns = Math.floor(Math.sqrt(count));
+            const listLength = words.join(", ").length;
+            const fontSize = Math.min(12, 14 / Math.sqrt(columns), 360 / Math.sqrt(count * listLength));
+            sheet.style.setProperty("--print-columns", columns);
+            sheet.style.setProperty("--word-font", fontSize.toFixed(2) + "pt");
 
-            for (let index = 0; index < count; index++) {
-                const card = document.createElement("section");
-                card.className = "print-card";
-                card.append(
-                    makePrintBoardStage(puzzle.grid),
-                    makeSection(text.wordsToFind, makePrintWordList(words))
-                );
-                sheet.append(card);
-            }
+            const card = document.createElement("section");
+            card.className = "print-card";
+            card.append(
+                makePrintBoardStage(puzzle.grid),
+                makeSection(text.wordsToFind, makePrintWordList(words))
+            );
+            sheet.append(card);
+            for (let index = 1; index < count; index++) sheet.append(card.cloneNode(true));
 
             return sheet;
         }
@@ -2008,7 +1871,6 @@ dew</textarea>
             const cols = grid[0].length;
             const usedRequired = puzzle.placements.filter(item => item.source === "required");
             const usedOptional = puzzle.placements.filter(item => item.source === "optional");
-            const usedWords = getUsedWords(puzzle);
 
             const boardStage = makeBoardStage(grid, showSolution, puzzle.placements);
 
@@ -2040,8 +1902,7 @@ dew</textarea>
             side.append(
                 makeSection(text.requiredWords, requiredList, "screen-only"),
                 makeSection(text.addedWords, optionalList, "screen-only"),
-                makeSection(text.secretSection, secret, "screen-only"),
-                makeSection(text.wordsToFind, makeSimpleWordList(usedWords), "print-only")
+                makeSection(text.secretSection, secret, "screen-only")
             );
 
             clearPrintSheet();
@@ -2088,18 +1949,6 @@ dew</textarea>
                 .sort((a, b) => a.localeCompare(b, locale));
         }
 
-        function makeSimpleWordList(words) {
-            const list = document.createElement("div");
-            list.className = "word-list";
-            for (const word of words) {
-                const chip = document.createElement("span");
-                chip.className = "word-chip";
-                chip.textContent = word;
-                list.append(chip);
-            }
-            return list;
-        }
-
         function makePrintWordList(words) {
             const list = document.createElement("div");
             list.className = "print-word-list";
@@ -2139,6 +1988,7 @@ dew</textarea>
                 createGrid,
                 inBounds,
                 inspectPlacement,
+                shuffledPositions,
                 findCandidates,
                 applyPlacement,
                 undoPlacement,
@@ -2147,13 +1997,14 @@ dew</textarea>
                 directionCounts,
                 directionBalanceScore,
                 directionSpread,
+                directionScores,
+                keepCandidate,
                 placeRequiredWords,
                 optionalCandidates,
                 finishWithBacktracking,
                 placeOptionalWords,
                 collectOpenCells,
                 fillSecret,
-                clonePuzzleGrid,
                 buildPuzzle
             ].map(fn => fn.toString()).join("\n\n");
 
@@ -2241,56 +2092,37 @@ dew</textarea>
             els.generate.disabled = true;
             setStatus(text.generatingTitle, text.generatingDetail, "running", text.runningBadge);
 
-            window.setTimeout(() => {
+            window.setTimeout(async () => {
                 if (generationId !== state.generationId) return;
-                let config;
-                let generatedSettings;
-                let generatedKey;
                 try {
-                    config = readConfig();
+                    const config = readConfig();
                     els.rows.value = config.rows;
                     els.cols.value = config.cols;
                     els.attempts.value = config.attempts;
-                    generatedSettings = captureSettings();
-                    generatedKey = generationSettingsKey(generatedSettings);
-                } catch (error) {
-                    state.puzzle = null;
-                    clearPrintSheet();
-                    clearBoardObserver();
-                    els.workspace.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
-                    setStatus(text.failedTitle, error.message, "bad", text.errorBadge);
-                    state.busy = false;
-                    els.generate.disabled = false;
-                    if (typeof options.after === "function") {
-                        options.after();
-                    }
-                    return;
-                }
-
-                buildPuzzleOffThread(config).then(puzzle => {
+                    const settings = captureSettings();
+                    const puzzle = await buildPuzzleOffThread(config);
                     if (generationId !== state.generationId) return;
                     state.puzzle = puzzle;
                     renderPuzzle(puzzle);
-                    updateStats();
+                    updateStats(config);
                     saveSettings();
-                    if (options.recordHistory !== false && generationSettingsKey(captureSettings()) === generatedKey) {
-                        markGeneratedHistory(generatedSettings);
+                    const current = captureSettings();
+                    if (options.recordHistory !== false && generationSettingsKey(current) === generationSettingsKey(settings)) {
+                        markGeneratedHistory(current);
                     }
-                }).catch(error => {
+                } catch (error) {
                     if (generationId !== state.generationId) return;
                     state.puzzle = null;
                     clearPrintSheet();
                     clearBoardObserver();
                     els.workspace.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
                     setStatus(text.failedTitle, error.message, "bad", text.errorBadge);
-                }).finally(() => {
-                    if (generationId !== state.generationId) return;
-                    state.busy = false;
-                    els.generate.disabled = false;
-                    if (typeof options.after === "function") {
-                        options.after();
+                } finally {
+                    if (generationId === state.generationId) {
+                        state.busy = false;
+                        els.generate.disabled = false;
                     }
-                });
+                }
             }, 20);
         }
 
@@ -2333,26 +2165,19 @@ dew</textarea>
             updateStats();
         }
 
-        function scheduleSettingsCommit(delay = 240) {
-            window.clearTimeout(state.settingsTimer);
-            state.settingsTimer = window.setTimeout(() => {
-                saveSettings();
-                markDirtyHistory();
-            }, delay);
-        }
-
         function scheduleSettingsSave(delay = 120) {
             window.clearTimeout(state.saveTimer);
             state.saveTimer = window.setTimeout(saveSettings, delay);
         }
 
-        function flushSettingsCommit() {
-            window.clearTimeout(state.settingsTimer);
-            saveSettings();
-            markDirtyHistory();
-        }
-
         function scheduleInputUpdate() {
+            if (state.busy) {
+                state.generationId++;
+                if (state.cancelGeneration) state.cancelGeneration();
+                state.busy = false;
+                els.generate.disabled = false;
+                setStatus(text.readyTitle, text.readyDetail, "", text.readyBadge);
+            }
             scheduleStatsUpdate();
             scheduleSettingsSave(600);
         }
@@ -2366,14 +2191,11 @@ dew</textarea>
         }
 
         for (const input of [els.diagonal, els.backward]) {
-            input.addEventListener("change", () => {
-                scheduleSettingsSave(80);
-            });
+            input.addEventListener("change", scheduleInputUpdate);
         }
 
         els.generate.addEventListener("click", () => {
             flushStatsUpdate();
-            window.clearTimeout(state.settingsTimer);
             window.clearTimeout(state.saveTimer);
             saveSettings();
             runGenerate();
@@ -2399,7 +2221,6 @@ dew</textarea>
         window.addEventListener("beforeprint", preparePrintSheet);
         window.addEventListener("afterprint", clearPrintSheet);
         window.addEventListener("beforeunload", () => {
-            window.clearTimeout(state.settingsTimer);
             window.clearTimeout(state.saveTimer);
             saveSettings();
         });
@@ -2409,20 +2230,11 @@ dew</textarea>
                 return;
             }
 
-            state.restoringHistory = true;
             applySettings(historyState.settings);
             flushStatsUpdate();
             saveSettings();
-            state.dirtyHistoryActive = historyState.kind === "dirty";
-            if (historyState.kind === "generated") {
-                state.lastGeneratedSettingsKey = generationSettingsKey(historyState.settings);
-            }
-            runGenerate({
-                recordHistory: false,
-                after: () => {
-                    state.restoringHistory = false;
-                }
-            });
+            state.lastGeneratedSettingsKey = generationSettingsKey(historyState.settings);
+            runGenerate({ recordHistory: false });
         });
 
         applyStaticText();
