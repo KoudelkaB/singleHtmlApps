@@ -229,6 +229,26 @@ test('a broken image is counted once and does not trigger a retry loop', async (
   assert.equal(state.imageLoadErrors,1);
   assert.deepEqual(calls,['a']);
 });
+test('low zoom settings survive reload and the original upper limit still applies', () => {
+  const state={zoomValue:100,lightboxScale:400};
+  const elements={zoomValueRange:{}};
+  let saved;
+  const scope=load(['loadSettings','clamp','setZoomValue'],{
+    state,elements,MIN_ZOOM:10,SETTINGS_STORAGE_KEY:'settings',
+    localStorage:{getItem:()=>JSON.stringify({zoomMode:'percent',zoomValue:20,lightboxScale:25})},
+    updateZoomCss(){},saveSettings(){saved=state.zoomValue;},renderGallery(){}
+  });
+  scope.loadSettings();
+  assert.equal(state.zoomValue,20);
+  assert.equal(state.lightboxScale,25);
+  scope.setZoomValue(0);
+  assert.equal(saved,10);
+  scope.setZoomValue(400);
+  assert.equal(saved,320);
+  assert.equal(elements.zoomValueRange.value,'320');
+  assert.equal(state.zoomMode,'percent');
+  assert.equal(state.lightboxScale,25);
+});
 function percentGallery(options={}) {
   const state={zoomValue:40,zoomMode:'percent',sortKey:'path',sortDirection:'asc',virtualGallery:{cards:new Map()}};
   let renders=0;
@@ -246,12 +266,12 @@ test('percent zoom keeps the original image scale even when the card is narrower
   const card={style,dataset:{},firstElementChild:{}};
   const gallery=state.virtualGallery;
   gallery.cards.set(image.relativePath,card);
-  for(const zoom of [40,100,320]){
+  for(const zoom of [10,20,40,100,320]){
     state.zoomValue=zoom;
     gallery.renderedStartIndex=-1;
     gallery.layout=scope.buildPercentVirtualLayout([image],834);
     scope.syncVirtualCards({firstElementChild:card},gallery.layout.items,0,1);
-    assert.equal(gallery.layout.items[0].width,834);
+    assert.equal(gallery.layout.items[0].width,Math.min(834,4000*zoom/100+34));
     assert.equal(gallery.layout.items[0].height,3000*zoom/100+72);
     assert.equal(style['--intrinsic-width'],'4000');
     assert.equal(style['--intrinsic-height'],'3000');
