@@ -31,14 +31,122 @@ test('time spans validate clock fields and finite numeric milliseconds', () => {
   assert.equal(scope.parseTimeSpan('30:00:00'),108000000);
   assert.equal(scope.parseTimeSpan('1.02:03:04.005'),93784005);
 });
-test('number sorting keeps continuation lines attached to their original blocks and source ids', () => {
-  const names = ['cloneSourceCatalog','buildLineStage','materializeStageLines','getStageLineSourceIds','getStageLineRowIds','getStageSourceCatalog','extractSortSlice','parseTypedValue','parseDateTime','parseTimeSpan','buildGroupedBlocks','compareValues','appendLineRange','applySort'];
-  const scope = functions(file,names);
-  const stage = scope.buildLineStage(['2 first','  detail','1 second'], 'input','input', {lineSourceIds:[0,0,1],lineRowIds:[10,11,20],sourceCatalog:[{label:'a'},{label:'b'}]});
-  const output = scope.applySort(stage,{mode:'column',pos:0,len:1,valueType:'number',order:'asc'},'sort');
-  assert.deepEqual(Array.from(output.lines),['1 second','2 first','  detail']);
-  assert.deepEqual(Array.from(output.lineSourceIds),[1,0,0]);
-  assert.deepEqual(Array.from(output.lineRowIds),[20,10,11]);
+const storage = ['clamp','cloneSourceCatalog','getSourceTone','normalizeSourceDescriptor','createSourceDescriptor','getDefaultSourceCatalog','getStageSourceCatalog','getStageLineRowId','getStageLineSourceId','createTextPart','createTextStage','createViewStage','pickStageRows','createStageBuilder','findRowAtPosition','findStagePart','getStageLineLength','getStageLine','toTextStage','checkTextLength','ensureStageText','getStageTextChunks'];
+const operations = [...storage,'createPacer','createRowOrigins','createStageFromText','createRowLocator','createTextFinder','createClauseFinders','getSourceFilterKey','normalizeFilterSources','getOperatorSourceFilters','compileFilter','filterAcceptsText','filterAcceptsRow','markMatchingRows','markFilteredRows','applyFilter','applyReplace','replaceAcrossRows','buildGroupedBlocks','sortIndexes','mergeSortedRows','extractSortSlice','applySort',...parsers,'stableStringify','diffUsesExpandedOutputSelection','diffSignature','diffStrings','invertStringDiff','getDiffRanges','buildDiffFormatProfile','formatDiffValueForSlice','formatTypedValue','formatDateTimeLikeSample','alignFormattedValueToSlice','applyDiff'];
+const constants = {NO_ROW:0xffffffff,PART_CHARS:64,TIME_SLICE_MS:40,MAX_TEXT_LENGTH:2 ** 29 - 24,TAB_REPLACEMENT:'    ',SOURCE_TONES:[{lineBg:'',lineHoverBg:''}],performance};
+// Runs operations on files given as texts; small parts, so that rows are read across their borders
+function pipeline(names = []) {
+  const state = {source:{},activeJob:1};
+  const scope = functions(file,[...new Set([...operations,...names])],{...constants,state});
+  const pacer = scope.createPacer(1);
+  return {
+    scope, pacer,
+    load: (...texts) => scope.createTextStage(texts.map((text,index) => ({...scope.createTextPart(text),sourceId:index})),'Raw',{sourceCatalog:texts.map((_,index) => ({label:'f' + index,path:'f' + index}))}),
+    rows: stage => Array.from({length:stage.lineCount},(_,row) => scope.getStageLine(stage,row)),
+    ids: stage => Array.from({length:stage.lineCount},(_,row) => scope.getStageLineRowId(stage,row)),
+    sources: stage => Array.from({length:stage.lineCount},(_,row) => scope.getStageLineSourceId(stage,row))
+  };
+}
+const filterOf = (include,exclude = []) => ({type:'filter',include:include.map(text => ({text,caseSensitive:false})),exclude:exclude.map(text => ({text,caseSensitive:false})),sources:[]});
+test('number sorting keeps continuation lines attached to their original blocks and source ids', async () => {
+  const {scope,pacer,load,rows,ids,sources} = pipeline();
+  const output = await scope.applySort(load('2 first\n  detail','1 second'),{mode:'positional',pos:0,len:1,valueType:'number',order:'asc'},pacer);
+  assert.deepEqual(rows(output),['1 second','2 first','  detail']);
+  assert.deepEqual(sources(output),[1,0,0]);
+  assert.deepEqual(ids(output),[2,0,1]);
+});
+test('a big sort is merged from parts, stays stable and lets a newer change stop it', async () => {
+  const scope = functions(file,['sortIndexes','mergeSortedRows']);
+  const pacer = {isDue:() => true,rest:async () => {}};
+  const keys = Array.from({length:200000},(_,index) => (index * 7919) % 1000);
+  for (const compare of [(a,b) => keys[a] - keys[b],(a,b) => keys[b] - keys[a],(a,b) => a - b,(a,b) => b - a]) {
+    const sorted = await scope.sortIndexes(keys.length,compare,pacer);
+    assert.deepEqual(Array.from(sorted),keys.map((_,index) => index).sort(compare));
+  }
+  await assert.rejects(scope.sortIndexes(keys.length,(a,b) => b - a,{isDue:() => true,rest:async () => { throw Error('Canceled'); }}),/Canceled/);
+});
+test('filter and replace keep the original row and file of every row, also across text parts', async () => {
+  const {scope,pacer,load,rows,ids,sources} = pipeline();
+  const input = load('keep a;b\ndrop','keep c\n\nlast KEEP');
+  const filtered = await scope.applyFilter(input,filterOf(['keep'],['LAST']),pacer);
+  assert.deepEqual(rows(filtered),['keep a;b','keep c']);
+  assert.deepEqual(ids(filtered),[0,2]);
+  const split = await scope.applyReplace(filtered,{search:';',replacement:'\n'},pacer);
+  assert.deepEqual([rows(split),ids(split),sources(split)],[['keep a','b','keep c'],[0,0,2],[0,0,1]]);
+  const joined = await scope.applyReplace(input,{search:'drop\nkeep',replacement:'+'},pacer);
+  assert.deepEqual([rows(joined),sources(joined)],[['keep a;b','+ c','','last KEEP'],[0,0,1,1]]);
+  assert.equal(scope.getStageTextChunks(joined).join(''),'keep a;b\n+ c\n\nlast KEEP');
+});
+test('one row of alternatives per line of a filter box, compared like letters and not like patterns', async () => {
+  const {scope,pacer,load,rows} = pipeline();
+  const input = load('a.b\naXb\nİ x\n(1)');
+  assert.deepEqual(rows(await scope.applyFilter(input,filterOf(['A.B\n(1)']),pacer)),['a.b','(1)']);
+  assert.deepEqual(rows(await scope.applyFilter(input,filterOf([''],['x']),pacer)),['a.b','(1)']);
+});
+test('dates keep milliseconds after a comma, microseconds and Czech fractions; plain words are not dates', () => {
+  const scope = functions(file,parsers);
+  const parse = text => scope.parseTypedValue(text,'date-time',false);
+  assert.equal(parse('2026-01-01 10:00:00,300').comparable - parse('2026-01-01 10:00:00,100').comparable,200);
+  assert.ok(parse('2026-01-01 10:00:00.123900').comparable > parse('2026-01-01 10:00:00.123100').comparable);
+  assert.equal(parse('3.1.2026 10:00:00.300').comparable - parse('3.1.2026 10:00:00').comparable,300);
+  for (const text of ['Thread 12','   at Foo 7','user 2026']) assert.equal(parse(text).ok,false,text);
+});
+test('differences of dates keep the columns and turn back into the dates after a filter', async () => {
+  const {scope,pacer,load,rows} = pipeline();
+  const texts = ['2026-01-01 10:00:00.000 a','  detail','2026-01-01 10:00:05.250 b','2026-01-01 11:00:00.500 c'];
+  const operator = {type:'diff',pos:0,len:23,valueType:'date-time',invert:false};
+  const changes = await scope.applyDiff(load(texts.join('\n')),operator,pacer);
+  assert.deepEqual(rows(changes).map(row => row.length),texts.map(row => row.length));
+  const filtered = await scope.applyFilter(changes,filterOf([' '],['detail']),pacer);
+  assert.deepEqual(rows(await scope.applyDiff(filtered,{...operator,invert:true},pacer)),[texts[0],texts[2],texts[3]]);
+});
+test('appended and zipped files share their texts and files of one name are told apart', () => {
+  const names = ['prepareStagesForMerge','getMergedRow','getMergedSourceId','mergeStagesAppend','mergeStagesZip'];
+  const {scope,load,rows,sources} = pipeline(names);
+  const stages = [load('a1\na2\na3'),load('b1')];
+  const appended = scope.mergeStagesAppend(stages);
+  assert.deepEqual([rows(appended),sources(appended)],[['a1','a2','a3','b1'],[0,0,0,1]]);
+  assert.equal(new Set(appended.sourceCatalog.map(scope.getSourceFilterKey)).size,2);
+  const zipped = scope.mergeStagesZip(stages);
+  assert.deepEqual([rows(zipped),sources(zipped)],[['a1','b1','a2','','a3',''],[0,1,0,1,0,1]]);
+  const both = scope.mergeStagesAppend([zipped,load('c')]);
+  assert.deepEqual([rows(both),sources(both)],[['a1','b1','a2','','a3','','c'],[0,1,0,1,0,1,2]]);
+});
+test('a file is decoded in pieces that may cut a character or a line break', async () => {
+  const names = ['normalizeLoadedText','createTextPart','detectEncoding','createPartCollector','readTextParts'];
+  const text = 'žluť\tx\r\n\r\nkůň\rend€';
+  const expected = ['žluť    x','','kůň','end€'];
+  const utf16 = Buffer.from('\ufeff' + text,'utf16le');
+  for (const [encoding,bytes] of [['utf-8',Buffer.from(text)],['utf-8-bom',Buffer.from('\ufeff' + text)],['utf-16le',utf16],['utf-16be',Buffer.from(utf16).swap16()]]) {
+    for (const size of [2,3,5,7,1000]) {
+      // The mark at the start and pairs of UTF-16 bytes are never cut, pieces are megabytes long
+      if (size < 4 && encoding !== 'utf-8') continue;
+      const scope = functions(file,names,{TAB_REPLACEMENT:'    ',READ_CHUNK_BYTES:size});
+      const result = await scope.readTextParts(new Blob([bytes]));
+      const rows = Array.from(result.parts).flatMap(part => Array.from({length:part.rowCount},(_,row) => part.text.slice(part.starts[row],part.starts[row + 1] - 1)));
+      assert.deepEqual([result.encoding,rows],[encoding,expected],encoding + ' ' + size);
+    }
+  }
+});
+test('searching goes back over a match at the start of a row and finds the right column after İ', () => {
+  const {scope,load} = pipeline(['findLastInLine','findFirstMatch','findLastMatch','findForwardMatch','findBackwardMatch']);
+  scope.state.find = {caseSensitive:false};
+  const stage = load('ab x','ab\nİİ AB');
+  const at = match => match && [match.row,match.startCol,match.wrapped];
+  assert.deepEqual(at(scope.findForwardMatch(stage,'ab',0,0)),[0,0,false]);
+  assert.deepEqual(at(scope.findForwardMatch(stage,'ab',1,2)),[2,3,false]);
+  assert.deepEqual(at(scope.findForwardMatch(stage,'ab',2,5)),[0,0,true]);
+  assert.deepEqual(at(scope.findBackwardMatch(stage,'ab',1,0)),[0,0,false]);
+  assert.deepEqual(at(scope.findBackwardMatch(stage,'ab',0,0)),[2,3,true]);
+  assert.equal(scope.findForwardMatch(stage,'none',0,0),null);
+});
+test('operations of a hand-written profile get missing values and ids of their own', () => {
+  const scope = functions(file,['normalizeOperatorList','normalizeOperator','normalizeFilterSources','getNextOperatorId'],{OPERATOR_TYPES:['filter','sort']});
+  const list = scope.normalizeOperatorList([{type:'filter',include:[{text:'a'}]},{id:4,type:'filter',enabled:false},{id:4,type:'sort'},{type:'unknown'},null]);
+  assert.deepEqual(Array.from(list,operator => [operator.type,operator.enabled]),[['filter',true],['filter',false],['sort',true]]);
+  assert.equal(new Set(list.map(operator => operator.id)).size,3);
+  assert.equal(list[0].include[0].caseSensitive,false);
+  assert.ok(scope.getNextOperatorId(list,1) > Math.max(...list.map(operator => operator.id)));
 });
 test('unreadable inputs do not discard readable files or change their ordering', async () => {
   const scope = functions(file,['readLoadInputs'],{
@@ -49,15 +157,12 @@ test('unreadable inputs do not discard readable files or change their ordering',
   assert.match(result.unreadable[0],/\/b - Not readable/);
 });
 function tokenSelector() {
-  const names = ['chooseLineTokenRange','chooseDateTimeComponentRange','chooseGuidGroupRange','addLineRegexCandidates','findValueEnd','isQuoteCharacter','trimTrailingPunctuation','getRootedPathPattern','textRangeLength'];
-  const scope = functions(file,names,{
-    getStageLine: (stage,row) => stage.lines[row],
-    ensureStageIndex: () => ({lineStarts:[0]})
-  });
+  const names = ['chooseLineToken','chooseDateTimeComponent','chooseGuidGroup','findTokensAround','getTokenPatterns','getRangeLength','findValueEnd','isInsideWord','isQuoteCharacter','trimTrailingPunctuation','getRootedPathPattern'];
+  const scope = functions(file,names);
   return (line,word,preferMinimal = false) => {
     const col = line.indexOf(word);
     assert.notEqual(col,-1,word);
-    const range = scope.chooseLineTokenRange({lines:[line]},{row:0,col},preferMinimal);
+    const range = scope.chooseLineToken(line,col,preferMinimal);
     return range && line.slice(range.start,range.end);
   };
 }
@@ -126,9 +231,4 @@ test('a quote ends a path and what is less certain is left to the next click', (
   const list = root => Array.from({length:75},(_,index) => `'${root}\\folder\\file${String(index).padStart(3,'0')}.txt'`).join(',');
   assert.equal(select(list('C:'),'file065'),'C:\\folder\\file065.txt');
   assert.equal(select(list('\\\\server'),'file065'),'\\\\server\\folder\\file065.txt');
-});
-test('a space after < makes a comparison rather than a tag', () => {
-  const scope = functions(file,['isAngleTagContent']);
-  for (const content of ['input type=checkbox /','/div','div','!DOCTYPE html','?xml version="1.0"','!-- note --']) assert.equal(scope.isAngleTagContent(content),true,content);
-  for (const content of [' limit\nok=count ',' b and c ','']) assert.equal(scope.isAngleTagContent(content),false,content);
 });

@@ -317,6 +317,10 @@
             padding: 22px 24px;
         }
 
+        .operator-map td code {
+            overflow-wrap: anywhere;
+        }
+
         .operator-grid {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -379,26 +383,84 @@
 
         <section class="intro" aria-label="Important usage notes">
             <div class="note">
-                <strong>Positions are zero-based.</strong>
-                <p>When a table says <code>Pos 34</code>, it means the first selected character is column 34, counting
-                    from zero. The app fills these values automatically when you select text and add Sort or Diff.
-                    Clicking whitespace selects the whitespace region, so no drag is needed for many cleanup tasks.</p>
+                <strong>Columns count from 1.</strong>
+                <p>When a table says <code>Column 36</code>, <code>Width 4</code>, the value takes the 36th to the 39th
+                    character of the row. The app fills in both, and usually the Type too, when you select a value and
+                    add Sort or Diff.</p>
             </div>
             <div class="note">
                 <strong>Filters are OR inside one stage.</strong>
                 <p>Use one Filter for alternatives, such as <code>ERROR</code> or <code>WARN</code>. Stack multiple
                     Filter stages when you need AND behavior, such as service plus status code. <kbd>Enter</kbd> adds
-                    to the selected Filter; <kbd>F</kbd> or the Filter button creates a new stage.</p>
+                    the selection to the selected Filter, <kbd>Esc</kbd> adds it as an Exclude; <kbd>F</kbd> or the
+                    Filter button creates a new stage.</p>
             </div>
             <div class="note">
                 <strong>Diff compares adjacent parsable rows.</strong>
                 <p>Sort or zip inputs first when the two rows you want to compare are not already next to each other.
-                    Rows that do not parse travel with the previous parsable row. Double-click a row in a multi-source
-                    view to create a source Filter for that row's file.</p>
+                    Rows that do not parse travel with the previous parsable row. To keep the rows of one file only,
+                    check its colored box under <code>Only in files</code> in a Filter.</p>
             </div>
         </section>
 
         <main>
+            <section class="operator-map" id="click-selection">
+                <h2>Selecting with Clicks</h2>
+                <p>Every recipe starts with a selection, and most of them need no dragging. A click selects the value
+                    under the pointer, and each further click at the same place grows the selection to the next larger
+                    structure, up to the whole document. <kbd>Ctrl</kbd>+click goes back one step; outside the
+                    selection it picks the smallest useful part.</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Click on</th>
+                            <th>Selects</th>
+                            <th>Next clicks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>A value, such as a path with spaces</td>
+                            <td><code>C:\Program Files\App\app.log</code></td>
+                            <td><kbd>Ctrl</kbd>+click on <code>Program</code> selects just that word, in a date or a
+                                GUID just one part.</td>
+                        </tr>
+                        <tr>
+                            <td>The <code>=</code> of a log field</td>
+                            <td><code>user=bob</code> or <code>total=price</code></td>
+                            <td>The expression that the field starts, if there is one:
+                                <code>total=price * 2</code>.</td>
+                        </tr>
+                        <tr>
+                            <td>The colon of a field</td>
+                            <td><code>Status: ready</code>, or the member <code>"name": "Ann Lee"</code> in JSON</td>
+                            <td>In JSON the content of the object, then the object.</td>
+                        </tr>
+                        <tr>
+                            <td>A value in JSON, such as <code>Ann</code></td>
+                            <td><code>Ann</code></td>
+                            <td><code>Ann Lee</code>, <code>"Ann Lee"</code>, <code>"name": "Ann Lee"</code>, the content
+                                of the object, the object, the member it belongs to, and so on.</td>
+                        </tr>
+                        <tr>
+                            <td>The <code>=</code> in an XML or HTML tag</td>
+                            <td>The attribute, such as <code>id="7"</code></td>
+                            <td>The content of the tag, the tag, then the element.</td>
+                        </tr>
+                        <tr>
+                            <td>A quote or a bracket</td>
+                            <td>The content between the pair</td>
+                            <td>The same with its quotes or brackets.</td>
+                        </tr>
+                        <tr>
+                            <td>Whitespace</td>
+                            <td>All of it, with the line break next to it</td>
+                            <td>Useful for joining lines, see <a href="#replace-delete-lines">example 5</a>.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
             <section class="example" id="rest-duration">
                 <div class="example-head">
                     <h2>1. Shortest, Median, and Longest REST Request Duration</h2>
@@ -422,13 +484,13 @@
                                 <li>Temporarily disable that Filter with its checkbox, click <code>END</code> on any
                                     end row, and press <kbd>Enter</kbd>. Re-enable the Filter; START and END are now
                                     both include clauses.</li>
-                                <li>Click the request id, for example <code>4711</code>, and press <kbd>S</kbd>. Set
-                                    Type to <code>String</code> if needed; this groups matching START and END rows.</li>
-                                <li>Click a timestamp on any remaining row and press <kbd>D</kbd>. Keep Type
-                                    <code>Date-time</code>; Log Explorer fills the timestamp position and length.</li>
+                                <li>Click the request id, for example <code>4711</code>, and press <kbd>S</kbd>. This
+                                    groups matching START and END rows.</li>
+                                <li>Click a timestamp on any remaining row and press <kbd>D</kbd>. Log Explorer fills in
+                                    its Column, Width, and the Type <code>Date and time</code>.</li>
                                 <li>Click <code>END</code> and press <kbd>Enter</kbd> to add the final END-only Filter,
                                     then click the generated duration and press <kbd>S</kbd> to sort by
-                                    <code>Time-span</code>.</li>
+                                    <code>Duration</code>.</li>
                             </ol>
                         </div>
                         <table>
@@ -448,14 +510,15 @@
                                 </tr>
                                 <tr>
                                     <td>2. Sort</td>
-                                    <td>Mode <code>Positional</code>, <code>Pos 1</code>, <code>Len 4</code>, Type
-                                        <code>String</code>, Order <code>Ascending</code>.</td>
+                                    <td>Value <code>At column</code>, <code>Column 2</code>, <code>Width 4</code>, Type
+                                        <code>Number</code>, Order <code>Ascending</code>.</td>
                                     <td>Groups each request id. Stable sorting keeps START before END when the source
                                         log was chronological.</td>
                                 </tr>
                                 <tr>
                                     <td>3. Diff</td>
-                                    <td><code>Pos 7</code>, <code>Len 24</code>, Type <code>Date-time</code>.</td>
+                                    <td><code>Column 8</code>, <code>Width 24</code>, Type <code>Date and
+                                            time</code>.</td>
                                     <td>Replaces the timestamp on the END row with the elapsed time from the START row.
                                     </td>
                                 </tr>
@@ -466,15 +529,15 @@
                                 </tr>
                                 <tr>
                                     <td>5. Sort</td>
-                                    <td>Mode <code>Positional</code>, <code>Pos 7</code>, <code>Len 24</code>, Type
-                                        <code>Time-span</code>, Order <code>Ascending</code>.</td>
+                                    <td>Value <code>At column</code>, <code>Column 20</code>, <code>Width 12</code>,
+                                        Type <code>Duration</code>, Order <code>Ascending</code>.</td>
                                     <td>Shortest request is first, longest is last. The median is around the middle row
                                         of the sorted view.</td>
                                 </tr>
                             </tbody>
                         </table>
-                        <div class="callout">For descending outlier hunting, duplicate the last Sort and switch Order
-                            to <code>Descending</code>. The slowest request moves to the first row.</div>
+                        <div class="callout">To hunt for the slowest requests, switch Order of the last Sort to
+                            <code>Descending</code>. The slowest request moves to the first row.</div>
                     </div>
                     <div class="sample">
                         <h3>Sample input</h3>
@@ -506,18 +569,20 @@
                         <div class="fast-path">
                             <h3>Fast ergonomic path</h3>
                             <ol>
-                                <li>Drop both OCR result files together and choose <code>New / Zip</code> so old and
-                                    new rows alternate.</li>
+                                <li>Drop both OCR result files together and choose <code>Zip</code> so old and new rows
+                                    alternate.</li>
                                 <li>Optional: add a Filter and type <code>%</code> as the Include value to keep rows
                                     that contain accuracy values. Skip this when the pasted content is already only
                                     language rows.</li>
                                 <li>Click the numeric part of the <code>best</code> value, for example
-                                    <code>95.6</code>, and press <kbd>D</kbd>. Set Type to <code>Number</code> and
-                                    confirm the position targets the best column.</li>
-                                <li>Double-click any row from the second run. Log Explorer creates a new source Filter
-                                    for the clicked source, which keeps the new-minus-old delta rows.</li>
-                                <li>Click the delta column and press <kbd>S</kbd> to sort regressions or improvements.
-                                </li>
+                                    <code>95.6</code>, and press <kbd>D</kbd>. Check that Type is <code>Number</code>
+                                    and that Column and Width cover the best column.</li>
+                                <li>Press <kbd>Ctrl+Esc</kbd> to clear the selection and <kbd>F</kbd> to add an empty
+                                    Filter. Under <code>Only in files</code>, check the box of the second run; only the
+                                    new-minus-old delta rows stay.</li>
+                                <li>Click the longest delta, for example <code>-12.5</code>, and press <kbd>S</kbd> to
+                                    sort regressions or improvements. A shorter one would leave the signs of the longer
+                                    ones out of the sorted column.</li>
                             </ol>
                         </div>
                         <table>
@@ -531,7 +596,7 @@
                             <tbody>
                                 <tr>
                                     <td>Load</td>
-                                    <td>Drop both run files together and choose <code>New / Zip</code>.</td>
+                                    <td>Drop both run files together and choose <code>Zip</code>.</td>
                                     <td>Interleaves matching language rows: old afr, new afr, old amh, new amh.</td>
                                 </tr>
                                 <tr>
@@ -541,35 +606,35 @@
                                 </tr>
                                 <tr>
                                     <td>2. Diff</td>
-                                    <td><code>Pos 34</code>, <code>Len 4</code>, Type <code>Number</code>.</td>
-                                    <td>Compares the numeric part of the <code>best</code> column. The app extends the
-                                        output by one character for numeric diffs, so the percent sign is replaced by a
-                                        padded delta.</td>
+                                    <td><code>Column 36</code>, <code>Width 4</code>, Type <code>Number</code>.</td>
+                                    <td>Compares the numeric part of the <code>best</code> column. The percent sign
+                                        stays, and a longer delta such as <code>-12.5</code> starts one column further
+                                        to the left.</td>
                                 </tr>
                                 <tr>
                                     <td>3. Filter</td>
-                                    <td>Double-click a row from the second run, or add a Filter and enable only that
-                                        source swatch.</td>
+                                    <td>Empty Include; under <code>Only in files</code> only the box of the second run
+                                        is checked.</td>
                                     <td>Keeps the rows that contain new-minus-old deltas.</td>
                                 </tr>
                                 <tr>
                                     <td>4. Sort</td>
-                                    <td>Mode <code>Positional</code>, <code>Pos 34</code>, <code>Len 5</code>, Type
-                                        <code>Number</code>, Order <code>Ascending</code>.</td>
+                                    <td>Value <code>At column</code>, <code>Column 35</code>, <code>Width 5</code>,
+                                        Type <code>Number</code>, Order <code>Ascending</code>.</td>
                                     <td>Worst regressions appear first. Switch to <code>Descending</code> for best
                                         improvements.</td>
                                 </tr>
                             </tbody>
                         </table>
-                        <div class="callout">If the language order changed between runs, first sort with a slice wide
-                            enough to cover the whole language column, not just three characters. When the two runs are
+                        <div class="callout">If the language order changed between runs, first sort by text with a Width
+                            that covers the whole language column, not just three characters. When the two runs are
                             already emitted in the same order, skip that alignment step.</div>
                     </div>
                     <div class="sample">
                         <h3>Sample input fragment</h3>
                         <pre>OCR LANGUAGE ACCURACY from sample PDFs (character-position comparison):
     Lang   72dpi   300dpi  600dpi  best        ABBY char-pos
-     afr   2.8%   95.6%   95.2%   95.6%
+     afr    2.8%   95.6%   95.2%   95.6%
      amh   33.2%   27.0%   48.6%   48.6%
      ara   32.4%   77.8%   78.0%   78.0%
      asm   21.0%   63.0%   62.8%   63.0%
@@ -577,11 +642,11 @@
      bel    9.7%   94.2%   94.0%   94.2%
      ben   40.4%   67.5%   67.5%   67.5%
      bod    3.4%   17.1%   67.5%   67.5%</pre>
-                        <h3>Column positions for this table</h3>
-                        <pre>     afr   2.8%   95.6%   95.2%   95.6%
-012345678901234567890123456789012345678
-     ^ language starts at 5
-                                  ^ best numeric value starts at 34</pre>
+                        <h3>Columns of this table</h3>
+                        <pre>     afr    2.8%   95.6%   95.2%   95.6%
+1234567890123456789012345678901234567890
+     ^ language: column 6
+                                   ^ best: column 36</pre>
                     </div>
                 </div>
             </section>
@@ -607,8 +672,8 @@
                                     Include clause when those should count too.</li>
                                 <li>Click a timestamp on any filtered row and press <kbd>D</kbd>. The Diff stage is
                                     prefilled from the selected timestamp.</li>
-                                <li>Click the new elapsed-time value and press <kbd>S</kbd>. Set Type to
-                                    <code>Time-span</code> and Order to <code>Descending</code>.</li>
+                                <li>Click the new elapsed-time value and press <kbd>S</kbd>. The Type is
+                                    <code>Duration</code>; set Order to <code>Descending</code>.</li>
                             </ol>
                         </div>
                         <table>
@@ -628,15 +693,15 @@
                                 </tr>
                                 <tr>
                                     <td>2. Diff</td>
-                                    <td>Select the timestamp on one row, press <code>D</code>, set Type
-                                        <code>Date-time</code> if needed.</td>
+                                    <td>Column and Width of the timestamp, Type <code>Date and time</code>.</td>
                                     <td>Each error row receives the elapsed time since the previous error row.</td>
                                 </tr>
                                 <tr>
                                     <td>3. Sort</td>
-                                    <td>Use the same timestamp/duration column, Type <code>Time-span</code>, Order
+                                    <td>Column and Width of the elapsed time, Type <code>Duration</code>, Order
                                         <code>Descending</code>.</td>
-                                    <td>The largest quiet gap before an error moves to the top.</td>
+                                    <td>The largest quiet gap before an error moves to the top, right below the first
+                                        error, which has no gap and keeps its timestamp.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -646,6 +711,10 @@
                         <pre>2026-03-13T10:02:11.007Z ERROR api CheckoutException id=823
 2026-03-13T10:02:12.512Z ERROR api CheckoutException id=824
 2026-03-13T10:19:40.822Z ERROR worker RetryExhausted id=411</pre>
+                        <h3>After Diff and Sort</h3>
+                        <pre>2026-03-13T10:02:11.007Z ERROR api CheckoutException id=823
+            00:17:28.310 ERROR worker RetryExhausted id=411
+            00:00:01.505 ERROR api CheckoutException id=824</pre>
                     </div>
                 </div>
             </section>
@@ -668,12 +737,14 @@
                             <ol>
                                 <li>Click the endpoint token, such as <code>/api/orders</code>, and press
                                     <kbd>Enter</kbd> to create the first Filter.</li>
-                                <li>Click <code>status=</code> on a response row and press <kbd>F</kbd>, or use the
-                                    Filter button, to add a second Filter stage for AND-style narrowing.</li>
+                                <li>Click the word <code>status</code> on a response row and press <kbd>F</kbd>, or use
+                                    the Filter button, to add a second Filter stage for AND-style narrowing. Click the
+                                    <code>=</code> instead to narrow to one code, such as <code>status=500</code>.</li>
                                 <li>Select a volatile id or path segment and press <kbd>R</kbd>. Type the replacement,
                                     for example <code>&lt;id&gt;</code>.</li>
-                                <li>Click the number after <code>status=</code> and press <kbd>S</kbd>, or add Sort and
-                                    switch Mode to <code>By Value</code> with Anchor <code>status=</code>.</li>
+                                <li>If the status is in the same column on every row, click its number and press
+                                    <kbd>S</kbd>. Otherwise add Sort, switch Value to <code>Next to text</code>, and
+                                    enter <code>status=</code> as the Text.</li>
                             </ol>
                         </div>
                         <table>
@@ -699,8 +770,8 @@
                                 </tr>
                                 <tr>
                                     <td>3. Sort</td>
-                                    <td>Mode <code>By Value</code>, Anchor <code>status=</code>, Side
-                                        <code>After</code>, Type <code>Number</code>.</td>
+                                    <td>Value <code>Next to text</code>, Text <code>status=</code>, Value is <code>after
+                                            it</code>, Type <code>Number</code>.</td>
                                     <td>Groups response codes while keeping related continuation lines attached.</td>
                                 </tr>
                             </tbody>
@@ -730,15 +801,15 @@
                         <div class="fast-path">
                             <h3>Fast ergonomic path</h3>
                             <ol>
-                                <li>To split one long row, click or select the repeated delimiter, such as
-                                    <code>; </code> or <code> | </code>, and press <kbd>R</kbd>. In Replacement, enter
-                                    the delimiter you want, press <kbd>Enter</kbd> inside the edit box, then enter the
-                                    next-line prefix if you need one.</li>
-                                <li>To join wrapped rows, click the whitespace at the end of the first physical line or
-                                    the indentation at the start of the continuation line. Press <kbd>Delete</kbd> to
-                                    create a delete-style Replace.</li>
-                                <li>When joining lines with a space, press <kbd>R</kbd> instead of <kbd>Delete</kbd>
-                                    and set Replacement to one space.</li>
+                                <li>To split one long row, drag over the repeated delimiter, such as
+                                    <code>; </code> or <code> | </code>, and press <kbd>R</kbd>. In
+                                    <code>Replace with</code>, enter the delimiter you want, press <kbd>Enter</kbd>
+                                    inside the edit box, then enter the next-line prefix if you need one.</li>
+                                <li>To join wrapped rows, click the indentation at the start of the continuation line;
+                                    the line break before it is selected too. Press <kbd>R</kbd> and enter one space in
+                                    <code>Replace with</code>.</li>
+                                <li>To join them without a space, press <kbd>Delete</kbd> instead. It adds a Replace
+                                    that deletes the selected text.</li>
                                 <li>After the shape is normalized, continue with <kbd>Enter</kbd>, <kbd>S</kbd>, or
                                     <kbd>D</kbd> to filter, sort, or diff the newly split or joined records.</li>
                             </ol>
@@ -754,20 +825,20 @@
                             <tbody>
                                 <tr>
                                     <td>Split packed key-values</td>
-                                    <td>Search is <code>; </code>. Replacement is two actual lines: first
+                                    <td>Find is <code>; </code>. Replace with is two actual lines: first
                                         <code>;</code>, then an empty second line.</td>
                                     <td>Each key-value becomes easier to filter or sort on its own line.</td>
                                 </tr>
                                 <tr>
                                     <td>Split concatenated JSON-ish events</td>
-                                    <td>Search is <code>} {</code>. Replacement is two actual lines: first
+                                    <td>Find is <code>} {</code>. Replace with is two actual lines: first
                                         <code>}</code>, second <code>{</code>.</td>
-                                    <td>One event per line, suitable for source filtering and timestamp sorting.</td>
+                                    <td>One event per line, suitable for filtering and sorting.</td>
                                 </tr>
                                 <tr>
                                     <td>Join stack trace or wrapped message lines</td>
-                                    <td>Select the line break or indentation and press <kbd>Delete</kbd>, or replace it
-                                        with a single space.</td>
+                                    <td>Find is the line break with the indentation. Replace with is a single space, or
+                                        empty to join without one.</td>
                                     <td>Multi-line messages become one sortable row again.</td>
                                 </tr>
                             </tbody>
@@ -784,7 +855,7 @@ path=/api/orders</pre>
                         <h3>Before join</h3>
                         <pre>2026-03-13 ERROR Checkout failed
     user=42 order=991 payment=timeout</pre>
-                        <h3>After deleting the line break and indentation</h3>
+                        <h3>After replacing the line break and indentation with a space</h3>
                         <pre>2026-03-13 ERROR Checkout failed user=42 order=991 payment=timeout</pre>
                     </div>
                 </div>
@@ -806,14 +877,17 @@ path=/api/orders</pre>
                         <div class="fast-path">
                             <h3>Fast ergonomic path</h3>
                             <ol>
-                                <li>Drop both files together. Choose <code>New / Zip</code> for paired old/new rows or
-                                    <code>New / Append</code> for one combined timeline.</li>
+                                <li>Drop both files together. Choose <code>Zip</code> for paired old/new rows or
+                                    <code>Concat</code> for one combined timeline. When something is already loaded,
+                                    these two replace it, and <code>Append</code> or <code>Zip</code> under
+                                    <code>Add to current</code> add to it.</li>
                                 <li>Click a shared event token and press <kbd>Enter</kbd> to create the first Filter.
                                 </li>
                                 <li>Click the correlation id, language code, timestamp, or other grouping key and press
                                     <kbd>S</kbd> to sort both sources through the same rule.</li>
-                                <li>To inspect one file, double-click a row from that file. Log Explorer adds a source
-                                    Filter for the clicked source.</li>
+                                <li>To inspect one file, add a Filter with <kbd>F</kbd> and check the box of that file
+                                    under <code>Only in files</code>. The boxes have the background colors of the files,
+                                    and the status bar shows the file of the row under the pointer.</li>
                             </ol>
                         </div>
                         <table>
@@ -827,20 +901,20 @@ path=/api/orders</pre>
                             <tbody>
                                 <tr>
                                     <td>Compare old/new output line by line</td>
-                                    <td><code>New / Zip</code></td>
+                                    <td><code>Zip</code></td>
                                     <td>Filter data rows, Diff the fixed column, then Filter to the second source.</td>
                                 </tr>
                                 <tr>
                                     <td>Search all logs as one timeline</td>
-                                    <td><code>New / Append</code></td>
+                                    <td><code>Concat</code></td>
                                     <td>Filter event text, Sort by timestamp, then use source colors to see which file
                                         contributed each row.</td>
                                 </tr>
                                 <tr>
                                     <td>Inspect one file after a shared pipeline</td>
                                     <td>Any multi-file mode</td>
-                                    <td>Double-click a row from the desired file, or add a Filter and enable only that
-                                        source swatch.</td>
+                                    <td>Add a Filter with an empty Include and check only that file under <code>Only in
+                                            files</code>.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -848,8 +922,8 @@ path=/api/orders</pre>
                     <div class="sample">
                         <h3>Profile idea</h3>
                         <p>Save named profiles for recurring comparisons: <code>OCR accuracy delta</code>,
-                            <code>REST duration sort</code>, <code>Error burst gaps</code>. Profiles persist locally and
-                            can be exported from the app menu.</p>
+                            <code>REST duration sort</code>, <code>Error burst gaps</code>. Profiles are stored locally;
+                            <code>Download profiles</code> in the app menu (☰) saves them to a file.</p>
                     </div>
                 </div>
             </section>
@@ -885,13 +959,14 @@ path=/api/orders</pre>
                     </div>
                     <div>
                         <strong>Sort</strong>
-                        <p>Extract a fixed position or a token before/after an anchor, parse it as string, number,
-                            date-time, or time-span, then move rows as blocks.</p>
+                        <p>Read a value at a column or next to a text, as text, a number, a date and time, or a
+                            duration. Rows without a readable value move with the row above them.</p>
                     </div>
                     <div>
                         <strong>Diff</strong>
                         <p>Compare each parsable row to the previous parsable row. Numeric and time diffs become
-                            sortable deltas; string diff keeps changed characters.</p>
+                            sortable deltas; text diff keeps changed characters. <code>Reverse</code> turns the
+                            differences back into values.</p>
                     </div>
                 </div>
             </section>
