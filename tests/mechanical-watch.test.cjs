@@ -10,7 +10,7 @@ const pen = new Proxy({}, { get: (t, k) => /^create.*Gradient$/.test(String(k)) 
 const scope = vm.createContext({ console, performance, document: { createElement: () => ({ getContext: () => pen }) }, window: {} });
 const source = scripts(FILE).join('\n').replace(/\nboot\(\);\s*$/, '\n');
 /* wrapped in a function: global look-ups in a vm context are slow */
-vm.runInContext('(() => {' + source + `;globalThis.X = { MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, oscToPhase, SPEEDS, nearSpeed, use: a => { app = a; } };})()`, scope, { filename: FILE });
+vm.runInContext('(() => {' + source + `;globalThis.X = { MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, oscToPhase, SPEEDS, nearSpeed, use: a => { app = a; } };})()`, scope, { filename: FILE });
 const { X } = scope, { M4, TAU } = X, IDS = Object.keys(X.MODELS);
 const surface = { texture: () => null, upload: () => ({}), refill() {} };
 const built = {};
@@ -39,6 +39,46 @@ for (const id of ['manual', 'auto', 'pendulum', 'alarm']) test(id + ': escape wh
     }
     assert.notEqual(least, -1, 'overlap at beat ' + S.osc);
     assert.ok(least < shape.R * .01, 'no contact at beat ' + S.osc);
+  }
+});
+
+test('K1: the teeth press on the diamonds and never cut into them', () => {
+  const e = clock('k1'), { M, S } = e, v = M.esc.v; let deepest = Infinity, touching = 0, all = 0;
+  for (let i = 0; i <= 80; i++) {
+    S.osc = S.vis = 1.5 + i / 40; S.amp = M.amp.full; e.pose(); all++;
+    const pallets = M.by.pallets.pose(S), wheel = M.by.escapewheel.pose(S), middle = wheel[14]; let least = Infinity;
+    /* the teeth stand on a circle, so both their edges have to be tried */
+    for (const side of [1, -1]) { const D = v.pallet.map(p => M4.apply(pallets, [side * p[0], p[1], 0]).slice(0, 2));
+      for (const r of [v.rw - v.tw, v.rw + v.tw]) for (let k = 0; k < v.Z; k++) { const a = k * TAU / v.Z, q = v.tooth.map(p => M4.apply(wheel, [r * Math.cos(a + p[0] / v.rw), r * Math.sin(a + p[0] / v.rw), p[1] + v.c])); if ((q[0][2] - middle) * side < v.rw * .8) continue; for (const p of q) deepest = Math.min(deepest, Math.hypot(p[0] - M.anchors.S0[0], p[1] - M.anchors.S0[1])); least = Math.min(least, gap(q.map(p => p.slice(0, 2)), D)); } }
+    assert.notEqual(least, -1, 'overlap at beat ' + S.osc); if (least < v.R * .01) touching++;
+  }
+  assert.ok(touching > all * .85, `contact in ${touching} of ${all} positions`);
+  assert.ok(deepest < v.R * .5, 'the teeth reach well inside the circle of the pallets');
+});
+
+test('both ends of every mainspring stay on their hooks while it is wound', () => {
+  const local = (m, p) => { const x = p[0] - m[12], y = p[1] - m[13]; return [m[0] * x + m[1] * y, m[4] * x + m[5] * y]; };
+  for (const [id, spring, arbor, wall] of [['manual', 'mainspring', 'barrelarbor', 'springhook'], ['auto', 'mainspring', 'barrelarbor', 'springhook'], ['alarm', 'mainspring', 'springarbor'], ['alarm', 'alarmspring', 'alarmarbor'], ['k1', 'mainspring', 'barrelarbor', 'springhook']]) {
+    const e = clock(id), { M, S } = e, inner = [], outer = [], length = [];
+    for (const share of [0, .1, .35, .6, .85, 1]) {
+      S.wind = M.power.turns * share; if (M.alarmTurns) S.aw = M.alarmTurns * share; e.pose();
+      const part = M.by[spring], m = part.pose(S), d = part.dyn[0]; d.fill(S, d); const pts = []; for (let i = 0; i < d.pts.length; i += 3) pts.push(M4.apply(m, [d.pts[i], d.pts[i + 1], d.pts[i + 2]]));
+      const ends = [pts[0], pts.at(-1)], axis = M.by[arbor].pose(S), far = p => Math.hypot(p[0] - axis[12], p[1] - axis[13]); if (far(ends[0]) > far(ends[1])) ends.reverse();
+      inner.push(local(axis, ends[0])); outer.push(wall ? local(M.by[wall].pose(S), ends[1]) : ends[1]);
+      length.push(pts.reduce((l, p, i) => i ? l + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0));
+    }
+    const spread = list => Math.max(...list.map(p => Math.hypot(p[0] - list[0][0], p[1] - list[0][1]))), size = Math.hypot(...inner[0]);
+    assert.ok(spread(inner) < size * .06, `${id} ${spring}: inner end moves by ${spread(inner)} on the arbor`);
+    assert.ok(spread(outer) < size * .06, `${id} ${spring}: outer end moves by ${spread(outer)}`);
+    assert.ok(Math.max(...length) / Math.min(...length) < 1.02, `${id} ${spring}: the strip changes its length`);
+  }
+});
+
+test('every moment of a beat has a name, and the close-up shows a contact whenever a tooth holds or pushes', () => {
+  for (const id of IDS) {
+    const e = clock(id), kind = id === 'k1' ? 'verge' : e.M.escShape.kind, seen = new Set(); e.S.amp = e.M.amp.full * .9;
+    for (let i = 0; i < 400; i++) { e.S.osc = e.S.vis = 2 + i / 200; e.pose(); const key = e.phase(); seen.add(key); assert.ok(X.PHASES[kind][key], `${id}: ${key}`); if (key === 'hold' || key === 'push' || key === 'back') assert.ok(e.stepView().some(v => v.contact), `${id}: no contact in ${key} at ${e.S.osc}`); }
+    assert.deepEqual([...seen].sort(), Object.keys(X.PHASES[kind]).sort(), id);
   }
 });
 
@@ -85,6 +125,12 @@ test('the automatic is wound by its rotor and slips when full', () => {
   e.setWind(1); e.S.shake = 2.5; run(e, 3); assert.ok(e.S.wind <= e.M.power.turns); assert.ok(e.S.slip > 0);
 });
 
+test('the magic lever only ever drives its wheel forward', () => {
+  const e = clock('auto'), { M, S } = e; S.wind = 1; e.pose(); S.shake = 6; let last = S.a.trans, moved = 0;
+  for (let i = 0; i < 360; i++) { e.simulate(1 / 60); assert.ok(S.a.trans > last - 1e-3, 'the wheel ran back by ' + (last - S.a.trans)); /* the ticking barrel trembles by less */ moved += S.a.trans - last; last = S.a.trans; }
+  assert.ok(moved > 1, 'the wheel has turned');
+});
+
 test('the alarm rings at its time, only when armed', () => {
   const e = clock('alarm'); let strokes = 0; e.M.onStrike = () => strokes++;
   run(e, 1); assert.equal(strokes, 0); e.S.alarm = ((e.shown() - 5) % 43200 + 43200) % 43200; run(e, 1); assert.ok(strokes > 5);
@@ -102,7 +148,7 @@ test('every part, guide step and control refers to something that exists, in bot
     assert.ok(X.TICK[id] && X.LAB[id]); for (const [, actions] of X.LAB[id]) for (const a of actions) assert.equal(typeof X.ACTIONS[a], 'function', `${id}: ${a}`);
     X.TOURS[id].forEach((step, i) => {
       const where = `${id} step ${i + 1}`; pair(step.t, where); pair(step.b, where);
-      for (const name of [...step.f || [], ...step.g || [], ...step.v.on ? [step.v.on] : []]) assert.ok(names.has(name), `${where}: ${name}`);
+      for (const name of [...step.f || [], ...step.g || [], ...step.n || [], ...step.v.on ? [step.v.on] : []]) assert.ok(names.has(name), `${where}: ${name}`);
       for (const kind of Object.keys(step.l || {})) assert.ok(kinds.has(kind), `${where}: layer ${kind}`);
       for (const a of step.a || []) assert.equal(typeof X.ACTIONS[a], 'function', `${where}: ${a}`);
       assert.ok(step.v.on || step.v.at, where);
