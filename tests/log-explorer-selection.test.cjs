@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { functions } = require('./helpers/html-app.cjs');
 const storage = ['createTextPart','createTextStage','createViewStage','findRowAtPosition','findStagePart','getStageLineLength','getStageLine','checkTextLength','ensureStageText','getStageTextChunks','comparePoints'];
-const selection = ['lazily','getStageSource','createStageSource','getClickArea','isEscapedAt','isQuoteCharacter','opensQuote','findBetween','findQuotationEnd','findOpenQuote','findQuote','findQuotationAtQuote','findQuotationsAround','crossesTag','findBracketPairs','getHiddenMarkup','scanMarkup','findObjectMembers','isInsideWord','findTokensAround','findValueEnd','trimTrailingPunctuation','getRootedPathPattern','getTokenPatterns','chooseGuidGroup','chooseDateTimeComponent','chooseLineToken','getLeadingTokenLength','chooseWhitespace','isFieldKeyCharacter','isFieldGap','skipFieldGaps','trimFieldGaps','findFieldKeyStart','startsWithField','findUnquotedValueEnd','findJsonEnd','startsWithOperator','findFieldValueEnd','readContext','isTopLevel','hasAdjacentField','isTimestamped','findLogField','findColonFieldBounds','startsWithColonField','findColonField','findOperatorAt','opensAngle','closesAngle','endsAngle','findExpressionStart','findExpressionEnd','chooseExpression','findPairOfClosingBracket','chooseLogField','growLogField','findAttribute','getRangeLength','rangesEqual','rangeContains','rangeContainsPosition','getContentRange','getStructures','getRangesAround','chooseDirectContent','getElementExpansions','getTopLevelExpansions','chooseExpansion','pickRange','chooseReduction','chooseWithDelimiters','readDistantStructures','startsWithMarkup','getDistantStructures','chooseDistantRange','getKeyKind','chooseColonRange','chooseClickRange'];
+const selection = ['lazily','getStageSource','createStageSource','getClickArea','isEscapedAt','isQuoteCharacter','opensQuote','createCommentReader','findBetween','findQuotationEnd','findOpenQuote','findQuote','findQuotationAtQuote','findQuotationsAround','crossesTag','findBracketPairs','getHiddenMarkup','scanMarkup','findObjectMembers','isInsideWord','findTokensAround','findValueEnd','trimTrailingPunctuation','getRootedPathPattern','getTokenPatterns','chooseGuidGroup','chooseDateTimeComponent','chooseLineToken','getLeadingTokenLength','chooseWhitespace','isFieldKeyCharacter','isFieldGap','skipFieldGaps','trimFieldGaps','findFieldKeyStart','startsWithField','findUnquotedValueEnd','findJsonEnd','startsWithOperator','findFieldValueEnd','readContext','isTopLevel','hasAdjacentField','isTimestamped','findLogField','findColonFieldBounds','startsWithColonField','findColonField','findOperatorAt','opensAngle','closesAngle','endsAngle','findExpressionStart','findExpressionEnd','chooseExpression','findPairOfClosingBracket','chooseLogField','growLogField','findAttribute','getRangeLength','rangesEqual','rangeContains','rangeContainsPosition','getContentRange','getStructures','getRangesAround','chooseDirectContent','getElementExpansions','getTopLevelExpansions','chooseExpansion','pickRange','chooseReduction','chooseWithDelimiters','readDistantStructures','startsWithMarkup','getDistantStructures','chooseDistantRange','getKeyKind','chooseColonRange','chooseClickRange'];
 const defaults = {SELECTION_AREA_WHOLE:8 * 1024 * 1024,SELECTION_AREA_REACH:1024 * 1024,LOG_ROW_LIMIT:1024 * 1024,EXPRESSION_LIMIT:8 * 1024 * 1024,MAX_TEXT_LENGTH:2 ** 29 - 24};
 // With a small area read around a click, structures reach out of it and are looked for in all rows
 const small = {SELECTION_AREA_WHOLE:0,SELECTION_AREA_REACH:400};
@@ -310,4 +310,61 @@ test('quick clicks grow the selection like slow ones and add no filter', () => {
     assert.deepEqual(steps,['Ann','"Ann"','"name": "Ann"']);
     assert.deepEqual(state.operators,[]);
   }
+});
+test('comments in an object do not break its members', () => {
+  const rows = [
+    "{ // the user's own",
+    '  "name": "Ann", // it\'s "here"',
+    '  # one more (comment',
+    "  max: 10, /* old: 5, */ 'min': 1,",
+    '  /* two rows,',
+    '     "x: 1, */',
+    '  "id": 7 // last',
+    '}'
+  ];
+  const content = rows.join('\n').slice(1,-1), padding = Array(40).fill('  pad: 0, // isn\'t "it');
+  for (const [sizes,before,after] of [[{},[],[]],[small,padding,padding]]) for (const kind of kinds) {
+    const all = [rows[0],...before,...rows.slice(1,-1),...after.length ? ['  , // end',...after] : [],'}'];
+    const {texts,text} = clicker(all,sizes,kind);
+    for (const [row,needle,member] of [[1,'Ann','"name": "Ann"'],[3,'10','max: 10'],[3,'1,',"'min': 1"],[6,'7','"id": 7']]) {
+      const steps = texts(row + before.length,needle,'++++'), at = steps.indexOf(member);
+      assert.notEqual(at,-1,`${member} is not in ${JSON.stringify(steps)}`);
+      if (!before.length) assert.equal(steps[at + 1] ?? content,content,needle);
+    }
+    for (const [row,needle,member] of [[1,': ','"name": "Ann"'],[3,': 10','max: 10'],[3,': 1,',"'min': 1"],[6,': ','"id": 7']]) assert.equal(text(row + before.length,needle),member,kind);
+  }
+  check(['{','  // the user',"  name: 'Ann'",'}'],[[2,': ',"name: 'Ann'"]]);
+  // An object that is commented out has members too
+  assert.deepEqual(clicker(['{','  // "old": {"id": 5},','  "id": 7','}']).texts(1,'5','++'),['5','"id": 5']);
+});
+test('paths, URLs and colours in an object are not comments', () => {
+  check(['{','  home: /*, url: //host/a, color: #fff, id: 7','}','{note: a // b # c, id: 7} {glob: */*, id: 8}'],[
+    [1,': /*','home: /*'],[1,': //','url: //host/a'],[1,': #','color: #fff'],[1,': 7','id: 7'],
+    [3,': a','note: a // b # c'],[3,': 7','id: 7'],[3,': */*','glob: */*'],[3,': 8','id: 8']
+  ]);
+});
+test('a string can have a prefix', () => {
+  const rows = ["got {u'name': u'Ann Lee', b'id': 7, rb'x': b'(y', N'z': [1]} it"];
+  assert.deepEqual(clicker(rows).texts(0,'Lee','++++'),['Lee','Ann Lee',"'Ann Lee'","u'name': u'Ann Lee'"]);
+  check(rows,[[0,': u',"u'name': u'Ann Lee'"],[0,': 7',"b'id': 7"],[0,': b',"rb'x': b'(y'"],[0,': [',"N'z': [1]"]]);
+  assert.deepEqual(clicker(["WHERE name = N'Ann' AND (id = 7)"]).texts(0,'(','++'),['id = 7','(id = 7)']);
+});
+test('an apostrophe in a word does not quote', () => {
+  const {texts} = clicker(["User's data: {'name': 'Ann', \"id\": 7} (can't [open] it)","l'objet {\"id\": 7} n'est pas","'a (b)' d'été (c)"]);
+  assert.deepEqual(texts(0,'{','++'),["'name': 'Ann', \"id\": 7","{'name': 'Ann', \"id\": 7}"]);
+  assert.deepEqual(texts(0,'open','++++'),['open','[open]',"can't [open] it","(can't [open] it)"]);
+  assert.deepEqual(texts(1,'7','+++'),['7','"id": 7','{"id": 7}']);
+  assert.deepEqual(texts(2,'b','+++'),['b','a (b)',"'a (b)'"]);
+  assert.deepEqual(texts(2,'c','++'),['c','(c)']);
+  // The area can start inside the row, right at the apostrophe
+  for (let shift = 0; shift < 4; shift++) {
+    const line = `{"a": 1, note: can't${' x'.repeat(300).slice(0,390 + shift)}, id: 7}`;
+    assert.deepEqual(clicker([line],{SELECTION_AREA_WHOLE:0,SELECTION_AREA_REACH:200}).texts(0,'7','++'),['7','id: 7'],shift);
+  }
+});
+test('quotes of one kind do not hide those of another', () => {
+  const {texts} = clicker([`{v: "x", age: '# no', at: "y"}`,"{ /* 'a' b */ x: 1, /* 'c' */ y: 2 }"]);
+  assert.deepEqual(texts(0,'no','++++'),['no','# no',"'# no'","age: '# no'"]);
+  assert.deepEqual(texts(0,"'#",'+++'),['# no',"'# no'","age: '# no'"]);
+  assert.deepEqual(texts(1,'1','+++'),['1','x: 1'," /* 'a' b */ x: 1, /* 'c' */ y: 2 "]);
 });

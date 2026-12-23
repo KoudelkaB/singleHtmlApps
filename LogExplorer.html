@@ -8356,8 +8356,10 @@
                     const line = getStageLine(stage, point.row);
                     firstRow = point.row;
                     firstCol = Math.max(0, Math.min(point.col, line.length) - SELECTION_AREA_REACH);
-                    // A backslash and what it escapes stay together
-                    if (isEscapedAt(line, firstCol)) {
+                    // An apostrophe stays with the word around it, and a backslash with what it escapes
+                    if (line[firstCol] === "'" && !opensQuote(line, firstCol, 39)) {
+                        firstCol++;
+                    } else if (isEscapedAt(line, firstCol)) {
                         firstCol--;
                     }
                     part = createTextPart(line.slice(firstCol, point.col + SELECTION_AREA_REACH));
@@ -8427,9 +8429,14 @@
                 return char === "\"" || char === "'" || char === "`";
             }
 
-            // Whether the character of this code starts a quotation. An apostrophe inside a word (can't) does not.
+            // Whether the character of this code starts a quotation. An apostrophe inside a word (can't) does not, unless
+            // the letters before it are a prefix of strings, as in b'x' of Python or N'x' of SQL.
             function opensQuote(text, index, code) {
-                return code === 34 || code === 96 || code === 39 && !(/\p{L}/u.test(text[index - 1] || "") && /\p{L}/u.test(text[index + 1] || ""));
+                if (code !== 39) {
+                    return code === 34 || code === 96;
+                }
+                return !(/\p{L}/u.test(text[index - 1] || "") && /\p{L}/u.test(text[index + 1] || "")) ||
+                    /(?:^|[^\p{L}\p{N}_])(?:[bBrRuUfFN]|[bBfF][rR]|[rR][bBfF])$/u.test(text.slice(Math.max(0, index - 3), index));
             }
 
             // Index of a text between two others, -1 if it is not there. Most pieces to read are short rows of a long
@@ -8521,7 +8528,7 @@
                 for (const quote of ["\"", "'", "`"]) {
                     const start = findQuote(line, quote, col, -1);
                     const right = start === -1 ? -1 : findQuote(line, quote, col, 1);
-                    if (right > col && findOpenQuote(stage, row, firstCol + start) !== quote.charCodeAt(0)) {
+                    if (right > col && opensQuote(line, start, quote.charCodeAt(0)) && findOpenQuote(stage, row, firstCol + start) !== quote.charCodeAt(0)) {
                         found.push({ start, end: right + 1 });
                     }
                 }
@@ -8739,6 +8746,64 @@
                 });
             }
 
+            // Reads comments in objects: "//" or "#" to the end of the row and "/*" to "*/". Paths, URLs and colours are
+            // values instead, as in {home: /*, url: //host, color: #fff}. The returned function gives the position where
+            // the comment at an index of a text ends, -1 if there is none. The object is what is open there.
+            function createCommentReader(source, to) {
+                let blocksEnd = true;
+                // No comment to the end of the row starts before this position, where an object on one row ends
+                let noCommentBefore = -1;
+                return (text, index, end, base, object, isAfterColon) => {
+                    const isHash = text[index] === "#";
+                    const isBlock = !isHash && text[index + 1] === "*";
+                    const next = index + (isHash ? 1 : 2);
+                    if (next > end || !isHash && !isBlock && text[index + 1] !== "/" || !/^[\s,"'`()[\]{}]?$/.test(text[index - 1] || "")) {
+                        return -1;
+                    }
+                    if ((isHash || isAfterColon) && next < end && !/\s/.test(text[next])) {
+                        let before = index - 1;
+                        while (isHash && before >= 0 && text[before] !== "\n" && /\s/.test(text[before])) {
+                            before--;
+                        }
+                        if (!isHash || before >= 0 && text[before] !== "\n") {
+                            return -1;
+                        }
+                    }
+                    if (isBlock) {
+                        let blockEnd = -1;
+                        if (blocksEnd) {
+                            source.forEachPiece(base + next, to, (piece, from, pieceEnd, pieceBase) => {
+                                const found = findBetween(piece, "*/", from, pieceEnd);
+                                blockEnd = found === -1 ? -1 : pieceBase + found + 2;
+                                return found !== -1;
+                            });
+                            blocksEnd = blockEnd !== -1;
+                        }
+                        return blockEnd;
+                    }
+                    if (base + index < noCommentBefore) {
+                        return -1;
+                    }
+                    const opensOnRow = object.at >= base + text.lastIndexOf("\n", index) + 1;
+                    const close = object.open === 40 ? 41 : object.open + 2;
+                    let depth = 0;
+                    for (; index < end; index++) {
+                        const code = text.charCodeAt(index);
+                        if (code === 10) {
+                            break;
+                        }
+                        if (code === object.open) {
+                            depth++;
+                        } else if (code === close && --depth < 0 && opensOnRow) {
+                            // {note: a // b, id: 7} has no comment
+                            noCommentBefore = base + index;
+                            return -1;
+                        }
+                    }
+                    return base + index;
+                };
+            }
+
             // Members ("key": value or key: value) of the objects around a position, the innermost first, in JSON
             // and in objects written in logs. Bare keys need braces that hold nothing but members, so that code and
             // prose in braces are not taken for them.
@@ -8758,6 +8823,9 @@
                 let isPassed = false;
                 let isDone = false;
                 let quote = from === 0 ? source.getOpenQuote() : 0;
+                const findCommentEnd = createCommentReader(source, to);
+                // Where to read on after a comment
+                let commentEnd = -1;
                 const reach = (at) => {
                     if (!isPassed && at >= position) {
                         isPassed = true;
@@ -8771,8 +8839,12 @@
                     if (level.start === -1) {
                         level.start = start;
                     }
+                    const isAdjacent = level.end === start;
                     level.end = end;
-                    if (level.part === EMPTY && isKey) {
+                    if (isQuoted && isKey && isAdjacent && level.part === KEY && !level.isQuoted) {
+                        // A string with a prefix, as in {u'name': 1}
+                        level.isQuoted = true;
+                    } else if (level.part === EMPTY && isKey) {
                         level.part = KEY;
                         level.isQuoted = isQuoted;
                     } else {
@@ -8813,10 +8885,20 @@
                     isDone = isPassed && !level;
                 };
                 source.forEachPiece(from, to, (text, start, end, base) => {
-                    let index = start;
+                    let index = Math.max(start, commentEnd - base);
                     while (index < end && !isDone) {
                         const code = text.charCodeAt(index);
                         const at = base + index;
+                        if (!quote && (code === 47 || code === 35) && level && levels.some((other) => other.open === 123)) {
+                            // The comment with the position is read like other text, which finds the members of an
+                            // object that is commented out
+                            commentEnd = findCommentEnd(text, index, end, base, level, level.part === COLON);
+                            if (commentEnd !== -1 && (position < at || commentEnd <= position)) {
+                                index = commentEnd - base;
+                                continue;
+                            }
+                            commentEnd = -1;
+                        }
                         if (quote || (code === 34 || code === 39 || code === 96) && opensQuote(text, index, code)) {
                             const close = findQuotationEnd(text, quote ? index : index + 1, end, quote || code);
                             const isClosed = close < end && text.charCodeAt(close) === (quote || code);
@@ -8846,7 +8928,7 @@
                         }
                         if (code === 40 || code === 91 || code === 123) {
                             addToken(at, at + 1, false, false);
-                            level = { open: code, start: -1, colon: -1, end: -1, part: EMPTY, isQuoted: false, hasOnlyMembers: true, member: null, hasQuotedKey: false };
+                            level = { open: code, at, start: -1, colon: -1, end: -1, part: EMPTY, isQuoted: false, hasOnlyMembers: true, member: null, hasQuotedKey: false };
                             levels.push(level);
                         } else if (code === 41 || code === 93 || code === 125) {
                             closeLevel(code === 41 ? 40 : code - 2, at);
@@ -9691,7 +9773,7 @@
                         quotations = quotations.filter((quotation) => !crossesTag(quotation, start, end));
                     });
                     elements.sort((left, right) => left.start - right.start || right.end - left.end);
-                    return { tags, elements, quotation: quotations[0] || null };
+                    return { tags, elements, quotations };
                 });
                 area.structures = {
                     position,
@@ -9705,10 +9787,11 @@
             // Ranges of all structures around a position, with the smallest part of the value there
             function getRangesAround(area, position) {
                 const { getBrackets, getMarkup, getObjects } = getStructures(area, position);
-                const { tags, elements, quotation } = getMarkup();
+                const { tags, elements, quotations } = getMarkup();
                 const { members, splitsQuotation } = getObjects();
                 const pairs = [...getBrackets(), ...tags, ...elements];
-                if (quotation && !splitsQuotation(quotation)) {
+                const quotation = quotations.find((candidate) => !splitsQuotation(candidate));
+                if (quotation) {
                     pairs.push({ ...quotation, contentStart: quotation.start + 1, contentEnd: quotation.end - 1 });
                 }
                 const ranges = pairs.flatMap((pair) => [getContentRange(pair), { start: pair.start, end: pair.end }]);
@@ -9940,10 +10023,16 @@
                     return "";
                 }
                 const before = skipSpaces(start);
-                if (before >= 0 && text[before] !== "{" && text[before] !== ",") {
+                if (before < 0) {
+                    return "far";
+                }
+                const startsRow = text.slice(before, start + 1).includes("\n");
+                const isAfterComment = text.startsWith("*/", before - 1) ||
+                    startsRow && /#|\/\//.test(text.slice(text.lastIndexOf("\n", before) + 1, before + 1));
+                if (text[before] !== "{" && text[before] !== "," && !isAfterComment) {
                     return "";
                 }
-                return before < 0 || text.slice(before, start + 1).includes("\n") ? "far" : "near";
+                return startsRow ? "far" : "near";
             }
 
             // What a click on a colon selects: a member of an object or a plain log field
