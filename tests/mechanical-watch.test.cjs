@@ -137,6 +137,83 @@ test('the alarm rings at its time, only when armed', () => {
   e.S.armed = false; run(e, .5); strokes = 0; run(e, 1); assert.equal(strokes, 0);
 });
 
+/* corners of a part in the world, in the pose that belongs to the state */
+const corners = (e, id) => { const p = e.M.by[id], m = p.pose(e.S), o = []; for (const [, g] of p.geos) for (let k = 0; k < g.v.length; k += 8) o.push(M4.apply(m, [g.v[k], g.v[k + 1], g.v[k + 2]])); return o; };
+const setAlarm = (e, minutesAgo) => { e.S.alarm = ((e.S.hour / TAU * 43200 - minutesAgo * 60) % 43200 + 43200) % 43200; run(e, 1); };
+
+/* wheel and click as seen from the part that carries the click */
+const RATCHETS = [['manual', 'ratchet', 'click', null, 'windCmd', 'ratchet'], ['pendulum', 'drum', 'drumclick', 'greatwheel', 'windCmd', 'ratchet'], ['alarm', 'springarbor', 'greatclick', 'greatwheel', 'windCmd', 'ratchet'], ['alarm', 'alarmarbor', 'alarmclick', 'alarmgreat', 'awind', 'alarmRatchet']];
+const turnOf = m => Math.atan2(m[1], m[0]), angleDiff = (a, b) => { const d = a - b; return d - TAU * Math.round(d / TAU); };
+const seeRatchet = (e, wheel, click, carrier) => { const base = carrier ? turnOf(e.M.by[carrier].pose(e.S)) : 0; return [turnOf(e.M.by[wheel].pose(e.S)) - base, turnOf(e.M.by[click].pose(e.S)) - base]; };
+test('winding turns the ratchet wheel tooth by tooth under its click, and both rest as soon as the key is let go', () => {
+  for (const [id, wheel, click, carrier, command, ratchet] of RATCHETS) for (const frames of [47, 60, 64, 71]) {
+    const e = clock(id), { M, S } = e, c = M[ratchet].click, pitch = TAU / c.z, where = `${id} ${wheel}, ${frames} frames`;
+    const see = () => seeRatchet(e, wheel, click, carrier);
+    e.setWind(.3); if (M.alarmTurns) S.aw = M.alarmTurns * .3; run(e, .5); let last = see(), passed = 0, drops = 0, falling = false;
+    for (let i = 0; i < frames; i++) {
+      S[command] = 1; e.simulate(1 / 60); const now = see(), step = angleDiff(now[0], last[0]) * c.wind / pitch; passed += step;
+      assert.ok(step > .05 && step < .25, `${where}: ${step} teeth in one picture`); const falls = angleDiff(now[1], last[1]) * c.side > 1 / 60; if (falls && !falling) drops++; falling = falls; last = now;
+    }
+    near(passed, frames * 8 / 60, .1, where + ': teeth'); assert.ok(Math.abs(drops - passed) <= 1.01, `${where}: ${drops} drops of the click for ${passed} teeth`);
+    S[command] = 0; const top = last[0]; run(e, .4); last = see(); const back = angleDiff(top, last[0]) * c.wind / pitch; assert.ok(back > -.01 && back < 1, `${where}: fell back by ${back} teeth`);
+    for (let i = 0; i < 90; i++) { e.simulate(1 / 60); const now = see(); near(angleDiff(now[0], last[0]), 0, 1e-6, where + ': the wheel rests'); near(angleDiff(now[1], last[1]), 0, 1e-6, where + ': the click rests'); }
+  }
+});
+
+test('the winding slider turns the key as well: forwards the click jumps, backwards it is lifted first', () => {
+  for (const [id, wheel, click, carrier, , ratchet] of RATCHETS) {
+    const e = clock(id), { M, S } = e, r = M[ratchet], c = r.click, pitch = TAU / c.z, where = `${id} ${wheel}`, see = () => seeRatchet(e, wheel, click, carrier), teeth = () => S[r.value] * c.z;
+    const hits = ([w, k]) => { const parts = c.parts.map(q => q.map(p => { const v = X.rot2(p, k); return [v[0] + c.pivot[0], v[1] + c.pivot[1]]; })); for (let n = 0; n < c.z; n++) { const tooth = c.tooth.map(p => X.rot2(p, w + n * pitch)); if (parts.some(q => X.convexHit(tooth, q))) return true; } return false; };
+    e.setWind(.3); if (M.alarmTurns) S.aw = M.alarmTurns * .3; run(e, .5); let last = see(), drops = 0, moved = 0, left = 0;
+    const drag = (share, frame) => { e.windTo(share, r); let i = 0; while (S[r.goal] != null && i++ < 600) { const goal = S[r.goal]; e.simulate(1 / 60); const now = see(); left = Math.abs(goal - S[r.value]) * c.z; frame(angleDiff(now[0], last[0]) * c.wind / pitch, now, angleDiff(now[1], last[1]) * c.side > 1 / 60); last = now; } assert.ok(i < 600, where + ': arrives'); };
+    drag(.6, (step, now, falls) => { if (left > 4) return; assert.ok(step > -1e-6 && step < .25, `${where}: ${step} teeth in one picture`); moved += step; if (falls) drops++; });
+    assert.ok(moved > 4 && drops >= 3, `${where}: the click dropped ${drops} times`); near(teeth(), .6 * r.max * c.z, .01, where + ': wound as far as the slider says');
+    /* less than a tooth moves the wheel as well, and it stays there as long as the slider is held */
+    const at = teeth(); let small = 0; drag((at + .4) / r.max / c.z, step => { small += step; }); near(small, .4, .01, where + ': part of a tooth'); run(e, .5); near(angleDiff(see()[0], last[0]), 0, 1e-4, where + ': held'); /* the ticking wheel trembles by less */
+    S[r.hand] = 0; run(e, .5); last = see(); assert.ok(teeth() - r.max * c.z * .6 < 1); let back = 0;
+    drag(.45, (step, now) => { if (step < -.01) { back -= step; assert.equal(S[r.lift], 1, where + ': lifted'); assert.ok(!hits(now), where + ': the wheel runs back into the click'); } });
+    assert.ok(back > 2, where + ': runs back'); S[r.hand] = 0; run(e, 1); last = see(); assert.equal(S[r.lift], 0); run(e, 1); near(angleDiff(see()[0], last[0]), 0, 1e-6, where + ': the wheel rests'); near(angleDiff(see()[1], last[1]), 0, 1e-6, where + ': the click rests'); near(teeth(), .45 * r.max * c.z, 1, where + ': let down');
+  }
+});
+
+test('the lug of the hour wheel drops into the slot of the alarm disc and is lifted out without cutting into it', () => {
+  const e = clock('alarm'), { S } = e, { cam } = e.M.release; let least = Infinity; S.aw = 0;
+  for (const minutes of [-300, -40, -5, -.2, .1, 1, 2, 5, 12, 25, 40, 50, 53, 58, 90, 300]) {
+    setAlarm(e, minutes); const disc = S.a.alarmhand + Math.PI / 2, deep = Math.max(...corners(e, 'campin').map(p => cam.z - p[2]));
+    for (const p of corners(e, 'campin')) if (p[2] < cam.z - 1e-6) { const a = Math.atan2(p[1], p[0]) - disc, turn = a - TAU * Math.round(a / TAU); assert.ok(turn > cam.slot[0] - 1e-4 && turn < cam.slot[1] + 1e-4, `${minutes} min: the lug is in the metal`); }
+    if (minutes === 1) near(deep, cam.drop, .06, 'fully in'); if (minutes < 0 || minutes > 53) near(deep, -.04, .01, 'slides on the face'); if (minutes >= 5 && minutes <= 50) { assert.ok(deep < least, 'rising'); assert.ok(deep > 0); least = deep; }
+    /* the hour hand sits on the pipe of the wheel, and the release spring lies on its back */
+    near(e.M.by.hourhand.pose(S)[14] - e.M.by.hourwheel.pose(S)[14], 0, 1e-9, 'hand and wheel'); const back = e.M.by.hourwheel.pose(S)[14] - 17, tip = Math.min(...corners(e, 'release').filter(p => Math.hypot(p[0] - 9.4, p[1] - 3.6) < 1).map(p => p[2])); near(tip, back, .06, 'spring on the wheel');
+  }
+});
+
+test('the alarm keeps the pace of the clock: a ringing takes the same clock time and empties the spring at every speed', () => {
+  const ringing = (speed, share, frame = 1 / 60) => {
+    const e = clock('alarm'), { M, S } = e, perTurn = 2 * M.strike.Z * 6; run(e, 1); S.aw = M.alarmTurns * share; S.alarm = ((S.hour / TAU * 43200 + speed * .2) % 43200 + 43200) % 43200; e.speed = speed;
+    let from = null, to = 0, real = 0, strokes = 0, quiet = 0, seen = 0, last = S.a.hammer; const aw = S.aw;
+    for (let i = 0; i < 90 / frame && quiet < 1.2 / frame; i++) { const osc = S.aosc, before = S.trueT; e.simulate(frame); if (S.aosc === osc) { if (from !== null) quiet++; continue; } if (from === null) from = before; to = S.trueT; real += frame; quiet = 0; strokes += S.aosc - osc; if (speed > 1) seen = Math.max(seen, Math.abs(S.a.hammer - last)); last = S.a.hammer; assert.ok(S.aw >= 0); }
+    near(aw - S.aw, strokes / perTurn, 2 / perTurn, `${speed}x: the spring gives what the train takes`); return { time: to - from, real, strokes, left: S.aw / M.alarmTurns, seen };
+  };
+  const usual = ringing(1, .6); near(usual.time, 23, 1); assert.ok(usual.left < .02);
+  for (const speed of [5, 20, 60]) { const fast = ringing(speed, .6); near(fast.time, usual.time, 1 + speed / 12, speed + 'x'); near(fast.strokes, usual.strokes, 2, speed + 'x'); assert.ok(fast.left < .02, speed + 'x'); assert.ok(fast.seen > .02, speed + 'x: the hammer is seen moving'); }
+  /* even the fastest speed and a slow computer leave time to use up a full spring */
+  for (const [speed, frame] of [[600, 1 / 60], [3600, 1 / 60], [3600, 1 / 17]]) { const fast = ringing(speed, 1, frame); assert.ok(fast.left < .02, `${speed}x: ${fast.left}`); assert.ok(fast.real > .25 && fast.real < .6, `${speed}x: ${fast.real} s`); }
+  const slow = clock('alarm'); run(slow, 1); slow.S.alarm = ((slow.S.hour / TAU * 43200 - 30) % 43200 + 43200) % 43200; run(slow, 1); slow.speed = .1; run(slow, .5); const at = slow.S.aosc; run(slow, 5); near(slow.S.aosc - at, 19 * .1 * 5, .1, 'slow motion slows the hammer as well');
+});
+test('the hammer is held by the release spring or the off switch and driven by the teeth of the alarm wheel', () => {
+  const e = clock('alarm'), { M, S } = e, s = M.strike, place = (m, poly) => poly.map(p => M4.apply(m, [p[0], p[1], 0]).slice(0, 2)); let blows = 0, lastWheel; M.onStrike = () => blows++;
+  const touch = () => { const hammer = M.by.hammer.pose(S), wheel = M.by.alarmescape.pose(S); let least = Infinity; for (const pin of [...s.entry, ...s.exit]) { const P = place(hammer, pin.map(p => X.rot2([-p[0], p[1]], s.turn))); for (let k = 0; k < s.Z; k++) { const g = gap(P, place(wheel, s.tooth.map(p => { const r = X.rot2(p, k * TAU / s.Z); return [r[0], -r[1]]; }))); assert.notEqual(g, -1, 'overlap at ' + S.aosc); least = Math.min(least, g); } } return least; };
+  /* the pin of the spring stands on the near side of the plane of the arm when it is free, and inside it when it blocks */
+  const pinEnd = () => Math.max(...corners(e, 'release').map(p => p[2])), stopEnd = () => Math.min(...corners(e, 'alarmstop').map(p => p[2])), arm = [-11.4, -10.6];
+  e.simulate(1 / 60); for (const p of M.parts) assert.ok(p.pose(S).every(Number.isFinite), p.id + ' has no place in the first frame');
+  setAlarm(e, -30); assert.equal(blows, 0); assert.ok(pinEnd() > arm[0] + .3, 'spring blocks'); assert.ok(stopEnd() > arm[1], 'switch is out'); assert.ok(touch() < .02); lastWheel = S.a.aesc;
+  setAlarm(e, .5); assert.ok(blows > 12 && blows < 22, blows + ' blows a second'); assert.ok(pinEnd() < arm[0], 'spring lets go');
+  near((S.a.aesc - lastWheel) / TAU * s.Z, blows / 2, 1.2, 'one tooth for two blows');
+  for (let i = 0; i < 90; i++) { e.simulate(1 / 240); assert.ok(touch() < .6); } S.aosc = Math.floor(S.aosc) + .9; e.pose(); assert.ok(touch() < .02, 'a tooth pushes');
+  S.armed = false; run(e, .6); blows = 0; run(e, 1); assert.equal(blows, 0); assert.ok(pinEnd() < arm[0]); assert.ok(stopEnd() < arm[1] - .3, 'switch blocks');
+  const wound = S.aw; run(e, 1); assert.equal(S.aw, wound); S.armed = true; run(e, .5); assert.ok(blows > 3); setAlarm(e, 40); blows = 0; run(e, 1); assert.equal(blows, 0); assert.ok(pinEnd() > arm[0], 'the lifted wheel pushes the spring back');
+});
+
 test('every part, guide step and control refers to something that exists, in both languages', () => {
   const pair = (v, where) => { assert.ok(Array.isArray(v) && v.length === 2 && v.every(s => typeof s === 'string'), where); };
   for (const [key, value] of Object.entries(X.INFO)) { assert.equal(value.length, 3, key); value.forEach(v => pair(v, key)); assert.ok(value[0].every(Boolean) && value[1].every(Boolean), key); }
