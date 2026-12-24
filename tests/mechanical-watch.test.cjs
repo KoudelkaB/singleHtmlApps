@@ -76,6 +76,103 @@ for (const id of ['manual', 'auto', 'alarm']) test(id + ': the impulse pin passe
   assert.ok(least < .4 * round, 'the pin never reaches the fork: ' + least);
 });
 
+for (const id of ['manual', 'auto', 'alarm']) test(id + ': the hairspring is held by its stud and runs between the pins of the regulator', () => {
+  const e = clock(id), { M, S } = e, spring = M.by.hairspring, strip = spring.dyn[0], geos = p => [...p.geos].map(q => q[1]), wide = id === 'alarm' ? .13 : .055;
+  const spots = (p, g, use) => { const m = p.pose ? p.pose(S) : p.home, o = []; for (let k = 0; k < g.v.length; k += 8) if (use(g.v[k + 2])) o.push(M4.apply(m, [g.v[k], g.v[k + 1], g.v[k + 2]])); return o; };
+  const middle = l => [0, 1].map(c => l.reduce((a, p) => a + p[c], 0) / l.length), size = (l, c) => Math.max(...l.map(p => Math.hypot(p[0] - c[0], p[1] - c[1])));
+  const foot = g => { let z = Infinity; for (let k = 2; k < g.v.length; k += 8) z = Math.min(z, g.v[k]); return z; };
+  S.amp = M.amp.full; let end;
+  for (const index of [-1, 0, 1]) for (let i = 0; i <= 12; i++) {
+    S.index = index; S.osc = S.vis = 99.5 + i / 12; e.pose(); strip.fill(S, strip);
+    const line = []; for (let k = 0; k < strip.pts.length; k += 3) line.push(M4.apply(spring.home, [strip.pts[k], strip.pts[k + 1], strip.pts[k + 2]]));
+    end = line[0]; const axis = [spring.home[12], spring.home[13]], far = p => Math.hypot(p[0] - axis[0], p[1] - axis[1]);
+    const pins = geos(M.by.regulator).sort((a, b) => foot(a) - foot(b))[0], all = spots(M.by.regulator, pins, z => z < end[2]), mean = far(middle(all));
+    const gaps = [all.filter(p => far(p) < mean), all.filter(p => far(p) >= mean)].map(l => { const c = middle(l), r = size(l, c); let least = Infinity; for (let k = 0; k + 1 < line.length; k++) least = Math.min(least, edgeDistance(c, line[k], line[k + 1])); return [far(c), least - r - wide / 2]; });
+    for (const [, gap] of gaps) assert.ok(gap > 0 && gap < wide * 3, `a pin stands ${gap} from the spring at ${S.osc}`);
+    /* the piece of the spring that lies in the direction of the pins, between the stud and the first full turn */
+    const c = middle(all), dir = Math.atan2(c[1] - axis[1], c[0] - axis[0]), near1 = line.slice(0, Math.floor(line.length / 20)).reduce((a, p) => { const d = Math.abs(Math.sin((Math.atan2(p[1] - axis[1], p[0] - axis[0]) - dir) / 2)); return d < a[0] ? [d, far(p)] : a; }, [9, 0]);
+    assert.ok(near1[0] < .05 && near1[1] > gaps[0][0] && near1[1] < gaps[1][0], 'the spring passes between the pins');
+  }
+  /* the stud reaches the end of the spring below and the cock above */
+  const post = geos(M.by.stud).flatMap(g => spots(M.by.stud, g, () => true)).filter(p => Math.hypot(p[0] - end[0], p[1] - end[1]) < (id === 'alarm' ? .7 : .3));
+  assert.ok(Math.min(...post.map(p => p[2])) < end[2] && Math.max(...post.map(p => p[2])) > end[2] + .5, 'the stud holds the end of the spring');
+  if (id === 'alarm') assert.ok(geos(M.by.cock).some(g => { for (let k = 0; k < g.i.length; k += 3) { const [a, b, c] = [0, 1, 2].map(j => [g.v[g.i[k + j] * 8] + M.by.cock.home[12], g.v[g.i[k + j] * 8 + 1] + M.by.cock.home[13]]), s = (p, q) => Math.sign((q[0] - p[0]) * (end[1] - p[1]) - (q[1] - p[1]) * (end[0] - p[0])); if (s(a, b) && s(a, b) === s(b, c) && s(b, c) === s(c, a)) return true; } return false; }), 'the stud sits in the arm of the cock');
+});
+
+for (const id of ['manual', 'alarm']) test(id + ': the guide shows the beat from the side where the impulse pin is seen in the fork', () => {
+  const { M, S } = clock(id), steps = X.TOURS[id].filter(s => s.f && s.v.at && s.f.includes('pallet') && s.f.includes('escapewheel')), wheel = M.by.escapewheel.pose(S), balance = M.by.balance.pose(S);
+  assert.equal(steps.length, id === 'manual' ? 2 : 1); assert.ok(steps.some(s => s.a && s.a.includes('phase')));
+  for (const { v, f, l } of steps) {
+    for (const part of ['escapewheel', 'pallet', 'guard', 'balance', 'hairspring']) assert.ok(f.includes(part), part + ' is not faded');
+    assert.ok(Math.cos(v.yaw * Math.PI / 180) < -.9, 'from the dial side the fork does not hide behind the balance');
+    for (const layer of ['dial', 'case', 'bridge']) assert.equal(l[layer], 'hide', layer);
+    /* the picture is centred between the wheel and the balance */
+    const span = Math.hypot(balance[12] - wheel[12], balance[13] - wheel[13]); for (const m of [wheel, balance]) assert.ok(Math.hypot(v.at[0] - m[12], v.at[1] - m[13]) < span * .75, 'both ends are in the picture');
+  }
+});
+
+/* Nothing hangs in the air. Every closed surface is sampled into small cubes; pieces that share a cube or lie in neighbouring ones hold together. */
+function looseParts(e, h) {
+  const pieces = [];
+  const add = (name, m, v, f) => {
+    const n = v.length / 8, ids = new Map(), up = [], of = new Int32Array(n), root = a => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; };
+    const w = new Float64Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const p = [v[i * 8], v[i * 8 + 1], v[i * 8 + 2]], k = p.map(x => Math.round(x * 500)).join(); let q = ids.get(k);
+      if (q === undefined) { q = up.length; up.push(q); ids.set(k, q); } of[i] = q; w.set(M4.apply(m, p), i * 3);
+    }
+    for (let i = 0; i < f.length; i += 3) { const a = root(of[f[i]]); up[root(of[f[i + 1]])] = a; up[root(of[f[i + 2]])] = a; }
+    const own = new Map();
+    for (let i = 0; i < f.length; i += 3) { const r = root(of[f[i]]); let t = own.get(r); if (!t) { own.set(r, t = []); pieces.push({ name, t }); } for (let c = 0; c < 3; c++) t.push(w[f[i + c] * 3], w[f[i + c] * 3 + 1], w[f[i + c] * 3 + 2]); }
+  };
+  for (const p of e.M.parts) {
+    if (p.show && !p.show(e.S)) continue; const m = p.pose(e.S);
+    for (const [, g] of p.geos) add(p.id, m, g.v, g.i);
+    for (const d of p.dyn) { d.fill(e.S, d); add(p.id, m, d.rib.v, d.rib.i); }
+  }
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const { t } of pieces) for (let i = 0; i < t.length; i++) { const c = i % 3; if (t[i] < lo[c]) lo[c] = t[i]; if (t[i] > hi[c]) hi[c] = t[i]; }
+  const nx = Math.ceil((hi[0] - lo[0]) / h) + 4, ny = Math.ceil((hi[1] - lo[1]) / h) + 4, bits = 24, size = 1 << bits, keys = new Int32Array(size).fill(-1), who = new Int16Array(size);
+  assert.ok(nx * ny * ((hi[2] - lo[2]) / h + 4) < 2 ** 31, 'the cubes can be numbered');
+  const slot = k => { let s = Math.imul(k, 0x9E3779B1) >>> (32 - bits); while (keys[s] !== k && keys[s] !== -1) s = (s + 1) & (size - 1); return s; };
+  const up = pieces.map((_, i) => i), root = a => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }; let used = 0;
+  pieces.forEach(({ t }, id) => {
+    let last = -1;
+    for (let i = 0; i < t.length; i += 9) {
+      const x = (t[i] - lo[0]) / h + 1, y = (t[i + 1] - lo[1]) / h + 1, z = (t[i + 2] - lo[2]) / h + 1, ux = (t[i + 3] - t[i]) / h, uy = (t[i + 4] - t[i + 1]) / h, uz = (t[i + 5] - t[i + 2]) / h, wx = (t[i + 6] - t[i]) / h, wy = (t[i + 7] - t[i + 1]) / h, wz = (t[i + 8] - t[i + 2]) / h;
+      const n = Math.max(1, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(ux - wx, uy - wy, uz - wz)))), across = Math.hypot(wx, wy, wz);
+      for (let a = 0; a <= n; a++) {
+        const s = a / n, m = Math.max(1, Math.ceil(across * (1 - s)));
+        for (let b = 0; b <= m; b++) {
+          const r = b / m * (1 - s), k = (((z + uz * s + wz * r) | 0) * ny + ((y + uy * s + wy * r) | 0)) * nx + ((x + ux * s + wx * r) | 0); if (k === last) continue; last = k;
+          const q = slot(k); if (keys[q] === -1) { keys[q] = k; who[q] = id; used++; } else if (who[q] !== id) up[root(id)] = root(who[q]);
+        }
+      }
+    }
+  });
+  assert.ok(used < size * .7, 'the table of cubes is large enough');
+  for (let s = 0; s < size; s++) if (keys[s] !== -1) for (const d of [1, nx, nx * ny]) { const q = slot(keys[s] + d); if (keys[q] !== -1 && who[q] !== who[s]) up[root(who[q])] = root(who[s]); }
+  const groups = new Map(); pieces.forEach((p, i) => { const r = root(i); groups.set(r, [...groups.get(r) || [], p.name]); });
+  return [...groups.values()].sort((a, b) => b.length - a.length).slice(1).map(g => [...new Set(g)].join(' + '));
+}
+for (const [id, h] of [['manual', .05], ['auto', .05], ['pendulum', .3], ['alarm', .15], ['k1', .15]]) test(id + ': every piece is held by another one, nothing hangs in the air', () => {
+  const e = clock(id); run(e, .5); assert.deepEqual(looseParts(e, h), []);
+});
+
+for (const id of ['manual', 'auto', 'alarm']) test(id + ': the guard pin holds the fork while the balance swings freely and passes the roller through its hollow', () => {
+  const e = clock(id), M = e.M, { D2, rj, range } = M.esc, roller = .75 * rj, fork = M.by.pallet, guard = M.by.guard, balance = M.by.balance;
+  let tip = -Infinity; for (const [, g] of guard.geos) for (let k = 0; k < g.v.length; k += 8) tip = Math.max(tip, g.v[k + 1]);
+  const free = a => Math.hypot(D2 * Math.sin(a), D2 * Math.cos(a) - tip) - roller;
+  assert.ok(free(range) > .01, `the point is clear of the roller at rest: ${free(range)}`);
+  let a = range; while (a > 0 && free(a) > 0) a -= 1e-4; assert.ok((range - a) / X.DEG < 1, `a jolt can tip the fork by ${(range - a) / X.DEG} deg only, less than the teeth lock`);
+  assert.ok(free(0) < -.05, 'without the hollow the point could not pass');
+  let inside = 0; for (let i = 0; i <= 200; i++) {
+    e.S.osc = e.S.vis = 99.5 + i / 200; e.pose(); const p = M4.apply(guard.pose(e.S), [0, tip, 0]), b = balance.pose(e.S), x = p[0] - b[12], y = p[1] - b[13], q = [x * b[0] + y * b[1], x * b[4] + y * b[5]];
+    if (Math.hypot(...q) < roller) { inside++; assert.ok(Math.hypot(q[0] - .79 * rj, q[1]) < .25 * rj, `the point is in the hollow at ${e.S.osc}`); }
+  }
+  assert.ok(inside > 0, 'the point does pass the roller'); assert.equal(turnOf(guard.pose(e.S)), turnOf(fork.pose(e.S)));
+});
+
 test('K1: the teeth press on the diamonds and never cut into them', () => {
   const e = clock('k1'), { M, S } = e, v = M.esc.v; let deepest = Infinity, touching = 0, all = 0;
   for (let i = 0; i <= 80; i++) {
