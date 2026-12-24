@@ -10,7 +10,7 @@ const pen = new Proxy({}, { get: (t, k) => /^create.*Gradient$/.test(String(k)) 
 const scope = vm.createContext({ console, performance, document: { createElement: () => ({ getContext: () => pen }) }, window: {} });
 const source = scripts(FILE).join('\n').replace(/\nboot\(\);\s*$/, '\n');
 /* wrapped in a function: global look-ups in a vm context are slow */
-vm.runInContext('(() => {' + source + `;globalThis.X = { MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, oscToPhase, SPEEDS, nearSpeed, use: a => { app = a; } };})()`, scope, { filename: FILE });
+vm.runInContext('(() => {' + source + `;globalThis.X = { MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, oscToPhase, SPEEDS, nearSpeed, plateGeo, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
 const { X } = scope, { M4, TAU } = X, IDS = Object.keys(X.MODELS);
 const surface = { texture: () => null, upload: () => ({}), refill() {} };
 const built = {};
@@ -54,6 +54,46 @@ test('K1: the teeth press on the diamonds and never cut into them', () => {
   }
   assert.ok(touching > all * .85, `contact in ${touching} of ${all} positions`);
   assert.ok(deepest < v.R * .5, 'the teeth reach well inside the circle of the pallets');
+});
+
+test('K1: the seconds hand runs between the hour and the minute hand, and the pipes below them never touch', () => {
+  const { M } = clock('k1'), points = id => [...M.by[id].geos.values()].flatMap(g => { const { v } = g, out = []; for (let i = 0; i < v.length; i += 8) out.push([Math.hypot(v[i], v[i + 1]), v[i + 2]]); return out; });
+  for (const id of ['dial', 'hourhand', 'secondhand', 'minutehand', 'cannon', 'seconds', 'hourwheel']) assert.ok(points(id).length, id);
+  /* the dial lies on the side of negative z, so a smaller z is nearer to the viewer */
+  const stack = ['dial', 'hourhand', 'secondhand', 'minutehand'].map(id => [id, points(id).filter(p => p[0] < 19)]);
+  for (let i = 1; i < stack.length; i++) assert.ok(Math.max(...stack[i][1].map(p => p[1])) < Math.min(...stack[i - 1][1].map(p => p[1])), `${stack[i][0]} is not above ${stack[i - 1][0]}`);
+  const pipes = ['cannon', 'seconds', 'hourwheel', 'dial'].map(id => [id, points(id).filter(p => p[1] < -7 && p[1] > -11 && p[0] < 3).map(p => p[0])]);
+  /* the dial has only the edge of its hole here */
+  for (let i = 1; i < pipes.length; i++) assert.ok(Math.min(...pipes[i][1]) > Math.max(...pipes[i - 1][1]), `${pipes[i][0]} touches ${pipes[i - 1][0]}`);
+});
+
+test('K1: tooth counts of the book, and the contrate wheel turns the escape wheel in the right sense', () => {
+  const e = clock('k1'), { M, S } = e, N = M.teeth;
+  assert.deepEqual([N.g, N.pc, N.c, N.p3, N.t, N.p4, N.f, N.p5, N.l, N.p6, N.ct, N.pe].join(), '96,21,120,18,144,16,112,14,104,12,120,12');
+  assert.equal(M.esc.v.Z, 15); near(N.min / N.can * N.hour / N.hp, 12, 1e-9, 'hour hand'); near(N.g / N.pc, 32 / 7, 1e-9, 'hours for one turn of the fusee');
+  assert.equal(M.parts.filter(p => /^rivet\d+$/.test(p.id)).length, 15);
+  /* the lowest tooth of the pinion and the tooth of the contrate wheel under it have to move together */
+  const spot = () => { const w = M.by.escapewheel.pose(S), c = M.by.contrate.pose(S); return { w, c }; }; S.osc = S.vis = 4; e.pose(); const a = spot(); S.osc = S.vis = 4.9; e.pose(); const b = spot();
+  const invert = (m, p) => { const d = [p[0] - m[12], p[1] - m[13], p[2] - m[14]]; return [0, 4, 8].map(k => m[k] * d[0] + m[k + 1] * d[1] + m[k + 2] * d[2]); }, dS = M.anchors.dS, touch = [M.anchors.Q[0] + 14.4 * Math.cos(dS), M.anchors.Q[1] + 14.4 * Math.sin(dS), M.anchors.escape[2] - 1.44];
+  const move = (m, n) => { const q = M4.apply(n, invert(m, touch)); return (q[0] - touch[0]) * -Math.sin(dS) + (q[1] - touch[1]) * Math.cos(dS); }; const wheel = move(a.c, b.c), pinion = move(a.w, b.w);
+  assert.ok(Math.abs(wheel) > .1, 'the wheel moves'); near(pinion, wheel, .02, 'both move by the same way at the point of contact');
+});
+
+test('K1: the remontoire is rewound eight times a minute and rests on its detent in between', () => {
+  const e = clock('k1'), { M, S } = e, stop = M.catch, L = M.anchors.L, X0 = M.anchors.X; let runs = 0, was = false;
+  for (let t = 3; t < 63; t += .02) {
+    S.osc = S.vis = t * 5; const before = S.a.fourth; e.pose(); const turning = t > 3 && Math.abs(S.a.fourth - before) > 1e-6; if (turning && !was) runs++; was = turning;
+    const at = (m, p) => M4.apply(m, [p[0], p[1], 0]), pin = at(M.by.lock.pose(S), stop.pin), nose = at(M.by.detent.pose(S), stop.stop), d = Math.hypot(pin[0] - nose[0], pin[1] - nose[1]) - stop.r - stop.nose;
+    assert.ok(d > -.02, `the pin runs into the detent at ${t.toFixed(2)} s by ${-d}`); if (S.open < .02 && !turning) assert.ok(d < .08, `the wheel rests on nothing at ${t.toFixed(2)} s: ${d}`);
+  }
+  assert.equal(runs, 8);
+});
+
+test('plates with many holes are filled exactly', () => {
+  const holes = []; for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) if (Math.hypot(i, j) < 6.5) holes.push(X.SD.circle([i, j + (i % 2) * .25], .31));
+  const outline = X.SD.sub(X.SD.circle([0, 0], 8), ...holes), box = [-9, -9, 9, 9], g = X.plateGeo(outline, box, .125, 0, 1, [], 0), { v } = g; let area = 0;
+  for (let k = 0; k < g.i.length; k += 3) { const [a, b, c] = [g.i[k], g.i[k + 1], g.i[k + 2]].map(i => [v[i * 8], v[i * 8 + 1], v[i * 8 + 5]]); if (a[2] === 1 && b[2] === 1 && c[2] === 1) area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2; }
+  assert.ok(holes.length > 100); near(area, X.contour(outline, box, .125).reduce((s, l) => s + X.loopArea(l), 0), 1e-3, 'area of the plate');
 });
 
 test('both ends of every mainspring stay on their hooks while it is wound', () => {
