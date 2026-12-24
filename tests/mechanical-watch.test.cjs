@@ -42,6 +42,40 @@ for (const id of ['manual', 'auto', 'pendulum', 'alarm']) test(id + ': escape wh
   }
 });
 
+/* Playtner: 1 1/2 deg of lock and 1/4 to 1/2 deg of run; Goodrich: the middle of the pin rests just past the corner of the tooth,
+   pins as thick as 2 1/2 deg of the wheel; Headrick: 1 deg of lock for the Graham anchor. */
+for (const [id, landing, run] of [['manual', [1.25, 1.6], [.25, .55]], ['auto', [1.25, 1.6], [.25, .55]], ['alarm', [.7, 1.2], [.25, .75]], ['pendulum', [.85, 1.15], [1, 3]]]) test(id + ': the teeth land as deep on the pallets as in real clocks', () => {
+  const { M } = clock(id), e = M.escShape, sol = M.esc.sol, deg = Math.PI / 180, N = sol.down.length - 1;
+  const middle = q => [0, 1].map(c => q.reduce((a, p) => a + p[c], 0) / q.length);
+  /* the point that has to be past the circle of the tooth tips: the middle of a pin or the locking corner of a pallet */
+  for (const [side, pallets, end] of [[1, e.entry, 0], [-1, e.exit, 1]]) {
+    const point = id === 'alarm' ? middle(pallets[0]) : pallets[0][0], radius = lam => { const p = X.rot2(point, side * lam); return Math.hypot(p[0], p[1] + e.D); };
+    let lo = 0, hi = e.range; assert.ok(radius(hi) < e.R && radius(lo) > e.R, 'the pallet crosses the circle of the tips');
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (radius(m) > e.R) lo = m; else hi = m; }
+    /* the entry pallet catches its tooth at the end of the way back, the exit pallet at the end of the way there */
+    const lands = 2 * e.range * (sol.drop[1 - end].index - 1) / N - e.range, depth = (lands - lo) / deg, rest = ((id === 'pendulum' ? M.amp.full * deg : e.range) - lands) / deg;
+    assert.ok(depth >= landing[0] && depth <= landing[1], `the tooth lands ${depth.toFixed(2)} deg deep`);
+    assert.ok(rest >= run[0] && rest <= run[1], `the pallet runs on by ${rest.toFixed(2)} deg`);
+  }
+  if (id === 'alarm') near(2 * Math.asin(e.pr / e.R) / deg, 2.5, .01, 'thickness of a pin');
+  if (id === 'pendulum') assert.ok(M.amp.min * deg > 2 * e.range * (sol.drop[0].index) / N - e.range, 'even the smallest swing lets a tooth escape');
+});
+
+for (const id of ['manual', 'auto', 'alarm']) test(id + ': the impulse pin passes the horns of the fork freely', () => {
+  const e = clock(id), { M, S } = e, points = g => { const o = []; for (let k = 0; k < g.v.length; k += 8) o.push([g.v[k], g.v[k + 1], g.v[k + 2]]); return o; };
+  const pin = [...M.by.balance.geos].map(q => points(q[1])).find(l => l.every(p => Math.hypot(p[0] - M.esc.rj, p[1]) < M.esc.rj * .3));
+  const flat = Math.max(...pin.map(p => p[0])), round = Math.max(...pin.map(p => Math.hypot(p[0] - M.esc.rj, p[1]))), z = pin.map(p => p[2]), z0 = Math.min(...z), z1 = Math.max(...z);
+  const fork = [...M.by.pallet.geos].flatMap(q => points(q[1])).filter(p => p[1] > M.esc.D2 * .5); let least = Infinity;
+  S.amp = M.amp.full;
+  for (let i = 0; i <= 160; i++) {
+    S.osc = S.vis = 99.86 + i / 160 * .28; e.pose();
+    const b = M.by.balance.pose(S), l = M.by.pallet.pose(S), to = p => { const w = M4.apply(l, p), x = w[0] - b[12], y = w[1] - b[13]; return [b[0] * x + b[1] * y, b[4] * x + b[5] * y, w[2] - b[14]]; };
+    for (const p of fork) { const q = to(p); if (q[2] > z0 - 1e-6 && q[2] < z1 + 1e-6) least = Math.min(least, Math.max(Math.hypot(q[0] - M.esc.rj, q[1]) - round, q[0] - flat)); }
+  }
+  assert.ok(least > -.02 * round, 'the pin cuts into the fork by ' + -least);
+  assert.ok(least < .4 * round, 'the pin never reaches the fork: ' + least);
+});
+
 test('K1: the teeth press on the diamonds and never cut into them', () => {
   const e = clock('k1'), { M, S } = e, v = M.esc.v; let deepest = Infinity, touching = 0, all = 0;
   for (let i = 0; i <= 80; i++) {
@@ -79,14 +113,19 @@ test('K1: tooth counts of the book, and the contrate wheel turns the escape whee
   assert.ok(Math.abs(wheel) > .1, 'the wheel moves'); near(pinion, wheel, .02, 'both move by the same way at the point of contact');
 });
 
-test('K1: the remontoire is rewound eight times a minute and rests on its detent in between', () => {
-  const e = clock('k1'), { M, S } = e, stop = M.catch, L = M.anchors.L, X0 = M.anchors.X; let runs = 0, was = false;
-  for (let t = 3; t < 63; t += .02) {
-    S.osc = S.vis = t * 5; const before = S.a.fourth; e.pose(); const turning = t > 3 && Math.abs(S.a.fourth - before) > 1e-6; if (turning && !was) runs++; was = turning;
-    const at = (m, p) => M4.apply(m, [p[0], p[1], 0]), pin = at(M.by.lock.pose(S), stop.pin), nose = at(M.by.detent.pose(S), stop.stop), d = Math.hypot(pin[0] - nose[0], pin[1] - nose[1]) - stop.r - stop.nose;
-    assert.ok(d > -.02, `the pin runs into the detent at ${t.toFixed(2)} s by ${-d}`); if (S.open < .02 && !turning) assert.ok(d < .08, `the wheel rests on nothing at ${t.toFixed(2)} s: ${d}`);
+test('K1: the remontoire is rewound eight times a minute; the hook drops first, then the pin runs into it', () => {
+  const e = clock('k1'), { M, S } = e, { free, turnTime, rest } = M.catch, dt = .01, runs = []; let last = null, start = 0, turned = 0;
+  for (const amp of [124, 95]) { last = null; runs.length = 0; S.amp = amp;
+    for (let t = 3; t < 63; t += dt) {
+      S.osc = S.vis = t * 5; e.pose(); const wheel = S.a.lock, m = M.by.detent.pose(S), lift = Math.atan2(m[1], m[0]), step = last === null ? 0 : wheel - last, at = `${t.toFixed(2)} s, amplitude ${amp}`; last = wheel;
+      assert.ok(step > -1e-9, `the wheel runs backwards at ${at}`); assert.ok(free(wheel - rest, lift) > -.02, `the detent cuts into the wheel at ${at}`);
+      if (step > 1e-6) { if (!turned) { start = t; runs.push([]); } turned += step; runs.at(-1).push(step / dt); }
+      else if (turned) { near(turned, TAU, 1e-6, 'one turn'); near(t - start, turnTime, 2.5 * dt, 'duration'); assert.ok(lift < 1e-3, `the hook is not in place when the wheel stops at ${at}`); turned = 0; }
+      else if (lift < 1e-3) assert.ok(free(wheel - rest, lift) < .015, `the pin or the roller hangs in the air at ${at}`);
+    }
+    assert.equal(runs.length, 8); /* the fly keeps the speed steady: no beats of the balance in it */
+    for (const v of runs) { const steady = v.slice(25, -2); assert.ok(Math.max(...steady) / Math.min(...steady) < 1.02, 'the wheel turns unevenly'); }
   }
-  assert.equal(runs, 8);
 });
 
 test('plates with many holes are filled exactly', () => {
@@ -117,7 +156,7 @@ test('both ends of every mainspring stay on their hooks while it is wound', () =
 test('every moment of a beat has a name, and the close-up shows a contact whenever a tooth holds or pushes', () => {
   for (const id of IDS) {
     const e = clock(id), kind = id === 'k1' ? 'verge' : e.M.escShape.kind, seen = new Set(); e.S.amp = e.M.amp.full * .9;
-    for (let i = 0; i < 400; i++) { e.S.osc = e.S.vis = 2 + i / 200; e.pose(); const key = e.phase(); seen.add(key); assert.ok(X.PHASES[kind][key], `${id}: ${key}`); if (key === 'hold' || key === 'push' || key === 'back') assert.ok(e.stepView().some(v => v.contact), `${id}: no contact in ${key} at ${e.S.osc}`); }
+    for (let i = 0; i < 4000; i++) { /* the fall takes less than a hundredth of a beat */ e.S.osc = e.S.vis = 2 + i / 2000; e.pose(); const key = e.phase(); seen.add(key); assert.ok(X.PHASES[kind][key], `${id}: ${key}`); if (i % 10 === 0 && (key === 'hold' || key === 'push' || key === 'back')) assert.ok(e.stepView().some(v => v.contact), `${id}: no contact in ${key} at ${e.S.osc}`); }
     assert.deepEqual([...seen].sort(), Object.keys(X.PHASES[kind]).sort(), id);
   }
 });
