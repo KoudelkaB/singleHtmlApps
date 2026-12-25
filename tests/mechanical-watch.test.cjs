@@ -10,7 +10,7 @@ const pen = new Proxy({}, { get: (t, k) => /^create.*Gradient$/.test(String(k)) 
 const scope = vm.createContext({ console, performance, document: { createElement: () => ({ getContext: () => pen }) }, window: {} });
 const source = scripts(FILE).join('\n').replace(/\nboot\(\);\s*$/, '\n');
 /* wrapped in a function: global look-ups in a vm context are slow */
-vm.runInContext('(() => {' + source + `;globalThis.X = { MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, oscToPhase, SPEEDS, nearSpeed, Pace, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, mark, pieces, crop, flowId, due, beatClock, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
+vm.runInContext('(() => {' + source + `;globalThis.X = { MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, oscToPhase, SPEEDS, nearSpeed, Pace, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, mark, pieces, crop, flowId, tune, due, beatClock, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
 const { X } = scope, { M4, TAU } = X, IDS = Object.keys(X.MODELS);
 const surface = { texture: () => null, upload: () => ({}), refill() {} };
 const built = {};
@@ -24,7 +24,7 @@ function clock(id) {
 const run = (e, seconds, dt = 1 / 60) => { for (let t = 0; t < seconds; t += dt) e.simulate(dt); };
 const near = (a, b, tolerance, message) => assert.ok(Math.abs(a - b) <= tolerance, `${message}: ${a} is not ${b} ± ${tolerance}`);
 
-function edgeDistance(p, a, b) { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y))); return Math.hypot(p[0] - a[0] - x * t, p[1] - a[1] - y * t); }
+function edgeDistance(p, a, b) { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(p[0] - a[0] - x * t, p[1] - a[1] - y * t); }
 function gap(A, B) { if (X.convexHit(A, B)) return -1; let m = Infinity; for (const [P, Q] of [[A, B], [B, A]]) for (const p of P) for (let i = 0; i < Q.length; i++) m = Math.min(m, edgeDistance(p, Q[i], Q[(i + 1) % Q.length])); return m; }
 
 for (const id of ['manual', 'auto', 'pendulum', 'alarm']) test(id + ': escape wheel teeth touch the pallets and never cut into them', () => {
@@ -173,7 +173,7 @@ test('the cable of the weight lies in the groove of its pulley and runs without 
     near(Math.min(...wheel.map(off)), rc, .06, 'it lies on the bed of the groove and does not cut into it'); for (const s of [-1, 1]) assert.ok(Math.max(...wheel.filter(p => (p[2] - c[2]) * s > rc).map(p => flat(p, c))) > R + rc, 'the walls of the groove reach past it on both sides');
     near3(left, [c[0] - R, c[1], c[2]], 1e-6, 'left strand and loop meet'); near3(at('rope2', [0, -1, 0]), [c[0] + R, c[1], c[2]], 1e-6, 'right strand and loop meet'); near3(at('weight', [0, 26, 0]), c, 1e-6, 'the bolt of the weight is the axis of the pulley');
     /* above: the strand leaves the drum where its wound part ends */
-    const up = at('rope1', [0, 1, 0]); near3(up, [left[0], G[1], c[2]], 1e-6, 'the strand hangs straight down from the drum'); if (wind) { const p = M.by.rope, [, g] = [...p.geos][0], n = 3 * Math.floor(g.i.length / 3 * p.partial(S)), m = p.pose(S), end = [...g.i.slice(n - 60, n)].map(i => M4.apply(m, [g.v[i * 8], g.v[i * 8 + 1], g.v[i * 8 + 2]])), turn = q => Math.atan2(q[1] - G[1], q[0] - G[0]) / X.DEG, last = Math.min(...end.map(turn)), cover = Math.max(...dots(e, 'ropetop').map(turn)); assert.ok(last < cover - 5 && last > -10, `the wound part ends where the strand leaves it, under the piece that covers its end: ${last} deg at ${wind} turns`); near(end.reduce((a, q) => a + q[2], 0) / end.length, c[2], .1, 'and in the same plane'); }
+    const up = at('rope1', [0, 1, 0]); near3(up, [left[0], G[1], c[2]], 1e-6, 'the strand hangs straight down from the drum'); if (wind) { const p = M.by.rope, [, g] = [...p.geos][0], n = 3 * Math.floor(g.i.length / 3 * p.partial(S)), m = p.pose(S), end = [...g.i.slice(n - 60, n)].map(i => M4.apply(m, [g.v[i * 8], g.v[i * 8 + 1], g.v[i * 8 + 2]])), turn = q => Math.atan2(q[1] - G[1], q[0] - G[0]) / X.DEG, last = Math.min(...end.map(turn)), cover = Math.max(...dots(e, 'ropetop').map(turn)); assert.ok(last < cover - 5 && last > -.5, `the wound part ends where the strand leaves it, under the piece that covers its end: ${last} deg at ${wind} turns`); near(end.reduce((a, q) => a + q[2], 0) / end.length, c[2], .1, 'and in the same plane'); }
     /* the other end lies over the pin and comes back to its own strand, where both are clamped together */
     const hook = dots(e, 'ropehook'), pin = [0, 1].map(k => (Math.min(...hook.map(p => p[k])) + Math.max(...hook.map(p => p[k]))) / 2), thick = Math.min(...hook.map(p => flat(p, pin)).filter(r => r > .1)), eye = dots(e, 'ropeeye'), round = eye.filter(p => flat(p, pin) < thick + 2.2 * rc && Math.abs(p[2] - c[2]) <= rc + 1e-6); assert.ok(Math.min(...eye.map(p => flat(p, pin))) > thick - .02, 'the loop does not cut into the pin'); const over = new Set(round.map(p => Math.floor((Math.atan2(p[1] - pin[1], p[0] - pin[0]) / TAU + 1) % 1 * 24))); for (let k = 0; k < 12; k++) assert.ok(over.has(k), 'the loop hangs on the pin from one side to the other'); assert.ok(eye.some(p => flat(p, right) < rc + .05 && p[1] <= right[1]), 'and goes on as the right strand');
   }
@@ -416,7 +416,7 @@ test('winding turns the ratchet wheel tooth by tooth under its click, and both r
 test('the winding slider turns the key as well: forwards the click jumps, backwards it is lifted first', () => {
   for (const [id, wheel, click, carrier, , ratchet] of RATCHETS) {
     const e = clock(id), { M, S } = e, r = M[ratchet], c = r.click, pitch = TAU / c.z, where = `${id} ${wheel}`, see = () => seeRatchet(e, wheel, click, carrier), teeth = () => S[r.value] * c.z;
-    const hits = ([w, k]) => { const parts = c.parts.map(q => q.map(p => { const v = X.rot2(p, k); return [v[0] + c.pivot[0], v[1] + c.pivot[1]]; })); for (let n = 0; n < c.z; n++) { const tooth = c.tooth.map(p => X.rot2(p, w + n * pitch)); if (parts.some(q => X.convexHit(tooth, q))) return true; } return false; };
+    const hits = ([w, k]) => { const parts = c.parts.map(q => q.map(p => { const v = X.rot2(p, k); return [v[0] + c.pivot[0], v[1] + c.pivot[1]]; })); for (let n = 0; n < c.z; n++) { for (const piece of c.tooth) { const tooth = piece.map(p => X.rot2(p, w + n * pitch)); if (parts.some(q => X.convexHit(tooth, q))) return true; } } return false; };
     e.setWind(.3); if (M.alarmTurns) S.aw = M.alarmTurns * .3; run(e, .5); let last = see(), drops = 0, moved = 0, left = 0;
     const drag = (share, frame) => { e.windTo(share, r); let i = 0; while (S[r.goal] != null && i++ < 600) { const goal = S[r.goal]; e.simulate(1 / 60); const now = see(); left = Math.abs(goal - S[r.value]) * c.z; frame(angleDiff(now[0], last[0]) * c.wind / pitch, now, angleDiff(now[1], last[1]) * c.side > 1 / 60); last = now; } assert.ok(i < 600, where + ': arrives'); };
     drag(.6, (step, now, falls) => { if (left > 4) return; assert.ok(step > -1e-6 && step < .25, `${where}: ${step} teeth in one picture`); moved += step; if (falls) drops++; });
@@ -427,6 +427,146 @@ test('the winding slider turns the key as well: forwards the click jumps, backwa
     drag(.45, (step, now) => { if (step < -.01) { back -= step; assert.equal(S[r.lift], 1, where + ': lifted'); assert.ok(!hits(now), where + ': the wheel runs back into the click'); } });
     assert.ok(back > 2, where + ': runs back'); S[r.hand] = 0; run(e, 1); last = see(); assert.equal(S[r.lift], 0); run(e, 1); near(angleDiff(see()[0], last[0]), 0, 1e-6, where + ': the wheel rests'); near(angleDiff(see()[1], last[1]), 0, 1e-6, where + ': the click rests'); near(teeth(), .45 * r.max * c.z, 1, where + ': let down');
   }
+});
+
+/* What is drawn, cut at a height: pairs of points in the frame of the part. n: only this surface of the part. */
+function slice(e, id, z, n) {
+  const p = e.M.by[id], h = z - p.pose(e.S)[14], out = [], all = [...[...p.geos].map(([, g]) => [g, p.partial ? 3 * Math.floor(g.i.length / 3 * p.partial(e.S)) : g.i.length]), ...p.dyn.map(d => (d.fill(e.S, d), [d.rib, d.rib.i.length]))];
+  for (const [{ v, i }, count] of n === undefined ? all : [all[n]]) for (let k = 0; k < count; k += 3) {
+    const q = []; for (let j = 0; j < 3; j++) { const a = i[k + j] * 8, b = i[k + (j + 1) % 3] * 8, s = v[a + 2] - h, t = v[b + 2] - h; if (s > 0 !== t > 0) q.push([v[a] + (v[b] - v[a]) * s / (s - t), v[a + 1] + (v[b + 1] - v[a + 1]) * s / (s - t)]); }
+    if (q.length === 2 && (q[0][0] !== q[1][0] || q[0][1] !== q[1][1])) out.push(q);
+  }
+  return out;
+}
+const laid = (m, L, turn = 0) => { const c = Math.cos(turn), s = Math.sin(turn); return L.map(q => q.map(p => { const x = p[0] * c - p[1] * s, y = p[0] * s + p[1] * c; return [m[0] * x + m[4] * y + m[12], m[1] * x + m[5] * y + m[13]]; })); };
+const within = (p, L) => { let c = false; for (const [a, b] of L) if (a[1] > p[1] !== b[1] > p[1] && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; return c; };
+const away = (p, L) => { let m = Infinity; for (const [a, b] of L) m = Math.min(m, edgeDistance(p, a, b)); return m; };
+/* only the edges of L near those of K */
+const beside = (L, K, r = .5) => { const box = [0, 1].map(c => K.reduce((o, q) => [Math.min(o[0], q[0][c], q[1][c]), Math.max(o[1], q[0][c], q[1][c])], [Infinity, -Infinity])); return L.filter(([a, b]) => [0, 1].every(c => Math.max(a[c], b[c]) > box[c][0] - r && Math.min(a[c], b[c]) < box[c][1] + r)); };
+/* how deep two sections cut into each other, and the room between them */
+const depth = (A, B) => { let m = 0; for (const [P, Q, F] of [[A, B, B], [B, A, A]]) for (const [p] of beside(P, Q, 0)) if (within(p, F)) m = Math.max(m, away(p, F)); return m; };
+const room = (A, B) => { let m = Infinity; const a = beside(A, B, 2), b = beside(B, A, 2); for (const [p] of a) m = Math.min(m, away(p, b)); for (const [p] of b) m = Math.min(m, away(p, a)); return m; };
+
+/* clock, wheel and its surface (undefined: all), clicks and their surface, springs, the part that carries the clicks and a height at which it is cut below them,
+   sense in which the wheel may turn, number of teeth, height of the cut, state for u teeth: free = 1 while the key turns the wheel */
+const wound = (key, z, from) => (e, u, free) => { e.S[key] = from + u / z; e.S.free = e.S.afree = free; e.pose(); };
+const CLICKS = [
+  { id: 'manual', wheel: ['ratchet'], clicks: ['click'], springs: 'clickspring', on: ['barrelbridge', 3.9], wind: -1, teeth: 52, z: 4.28, set: wound('wind', 52, 3) },
+  { id: 'pendulum', wheel: ['drum'], clicks: ['drumclick'], springs: 'clickspring', on: ['greatwheel', -11.2], wind: 1, teeth: 24, z: -10.2, set: wound('wind', 24, 6) },
+  { id: 'alarm', wheel: ['springarbor'], clicks: ['greatclick'], springs: 'clickspring', on: ['greatwheel', -8.95], wind: 1, teeth: 18, z: -8.25, set: wound('wind', 18, 1) },
+  { id: 'alarm', wheel: ['alarmarbor'], clicks: ['alarmclick'], springs: 'alarmclickspring', on: ['alarmgreat', -9.2], wind: 1, teeth: 16, z: -8.5, set: wound('aw', 16, 1) },
+  { id: 'k1', wheel: ['fusee', 3], clicks: ['fuseeclick0', 'fuseeclick1'], springs: 'fuseeclicksprings', on: ['maintaining', 3.4], wind: 1, teeth: 55, z: 3.95, set: wound('wind', 55, 3) },
+  /* the ratchet of the maintaining power: it rests on its detents while the key turns, otherwise it goes round with the great wheel, once in four hours */
+  { id: 'k1', wheel: ['maintaining'], clicks: ['maindetent', 'maindetent1'], springs: 'detentsprings', on: ['pillarplate', -1.5], wind: -1, teeth: 75, z: -2.9, set: (e, u, free) => { e.S.wind = 3; e.S.free = 1 - free; e.S.osc = e.S.vis = 7e4 + 960 * u; e.S.E = e.S.osc; e.pose(); } },
+  { id: 'k1', wheel: ['springratchet', 0], clicks: [['springratchet', 1]], teeth: 30, wind: -1, z: -2.9, set: e => e.pose() }
+];
+/* sections of the wheel, of its clicks and of the springs in the state that has just been set */
+const seeClicks = (e, r) => { const at = (id, n) => laid(e.M.by[id].pose(e.S), slice(e, id, r.z, n)), centre = e.M.by[r.wheel[0]].pose(e.S); return { wheel: at(...r.wheel), clicks: r.clicks.map(c => at(...[c].flat())), springs: !r.springs ? [] : e.M.by[r.springs].dyn.length ? e.M.by[r.springs].dyn.map((_, i) => at(r.springs, i + e.M.by[r.springs].geos.size)) : [at(r.springs)], centre: [centre[12], centre[13]] }; };
+const turned = (L, c, a) => laid([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, c[0], c[1], 0, 1], L.map(q => q.map(p => [p[0] - c[0], p[1] - c[1]])), a);
+/* by which part of a tooth the wheel could still fall back until it is held by the click */
+const play = (r, wheel, click, centre) => { for (let u = 0; u < 1; u += .01) if (depth(wheel, turned(click, centre, r.wind * u * TAU / r.teeth)) > 1e-3) return u; return 1; };
+
+for (const r of CLICKS) test(`${r.id}, ${r.wheel[0]}: a tooth bears on the end of the click, and the click is screwed to metal`, () => {
+  const e = clock(r.id); for (const u of [0, .13, .37, .5, .81]) {
+    r.set(e, u, 0); const s = seeClicks(e, r), left = s.clicks.map(c => play(r, s.wheel, c, s.centre)).sort((a, b) => a - b);
+    assert.ok(left[0] <= .03, `the wheel can fall back by ${left[0]} of a tooth before anything holds it`); if (left.length > 1) near(left[1], .5, .03, 'the other click of the pair drops half a tooth later');
+    for (const c of s.clicks) assert.ok(depth(s.wheel, c) < .003, 'the click does not cut into the wheel');
+  }
+  if (r.on) { const base = laid(e.M.by[r.on[0]].pose(e.S), slice(e, ...r.on)); for (const id of r.clicks) { const m = e.M.by[id].pose(e.S), p = [m[12], m[13]]; assert.ok(within(p, base) && away(p, base) > .3, id + ' turns on a screw that has metal around it'); } }
+});
+
+for (const r of CLICKS.filter(r => r.springs)) test(`${r.id}, ${r.wheel[0]}: the click slides over the teeth without cutting into them, pressed by its spring`, () => {
+  const e = clock(r.id), angles = []; for (let k = 0; k < 48; k++) {
+    r.set(e, k / 48, 1); const s = seeClicks(e, r), where = ` at ${k}/48 of a tooth`; assert.equal(s.springs.length, s.clicks.length, 'each click has its spring'); angles.push(turnOf(e.M.by[r.clicks[0]].pose(e.S)) - (r.on[0] === 'pillarplate' ? 0 : turnOf(e.M.by[r.on[0]].pose(e.S))));
+    for (const c of s.clicks) { assert.ok(depth(s.wheel, c) < .006, 'overlap' + where); assert.ok(room(s.wheel, c) < .006, 'the click hangs in the air' + where); }
+    s.springs.forEach((q, i) => { assert.ok(depth(q, s.clicks[i]) < .003, 'the spring cuts into the click' + where); assert.ok(room(q, s.clicks[i]) < .04, 'the spring does not reach the click' + where); });
+  }
+  const steps = angles.map((a, i) => Math.abs(angleDiff(a, angles[(i + 1) % angles.length]))).sort((a, b) => b - a); assert.ok(steps[0] > .05 && steps[1] < steps[0] / 4, 'it is lifted slowly and drops once per tooth: ' + steps.slice(0, 3));
+});
+
+test('K1: while the key turns, the first ratchet stands still at one of its detents and the small spring drives on; afterwards it goes round with the great wheel again', () => {
+  const e = clock('k1'), { M, S } = e, r = CLICKS.find(r => r.springs === 'detentsprings'), pitch = TAU / r.teeth, places = new Set(); let least = 9, most = -9;
+  for (let k = 0; k < 40; k++) {
+    S.wind = 3; S.osc = S.vis = S.E = 7e4 + 960 * k / 40; S.free = 0; e.pose(); near(S.a.maint, S.a.great, 1e-9, 'running: both turn together'); S.free = 1; e.pose(); const back = (S.a.maint - S.a.great) / pitch; least = Math.min(least, back); most = Math.max(most, back); places.add(Math.round(S.a.maint / pitch * 100));
+  }
+  assert.ok(least > -.01 && most > .4 && most < .53, `it falls back by ${least} to ${most} teeth, never by more than half a one`); assert.ok(places.size <= 3, 'it stands at one of the places where a detent holds it: ' + [...places]);
+  /* 7.5 seconds take the train one step of the remontoire further, with and without the key */
+  e.setWind(.2); run(e, 1); const step = key => { const a = S.a.great; for (let i = 0; i < 450; i++) { S.windCmd = key; e.simulate(1 / 60); } return S.a.great - a; }, before = step(0), turns = S.wind; near(step(1), before, Math.abs(before) * .02, 'the great wheel does not feel the key'); assert.ok(before && S.wind > turns + 1, 'although the clock was wound meanwhile');
+});
+
+test('K1: the chain keeps its length, and each end stays on its hook, which reaches through the wall', () => {
+  const e = clock('k1'), { M, S } = e, d = M.by.chain.dyn[0], top = M.keys[0].max; let was;
+  const own = (id, q) => { const m = M.by[id].pose(S), a = -turnOf(m), x = q[0] - m[12], y = q[1] - m[13]; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), q[2] - m[14]]; };
+  const reach = (id, q) => { const p = M.by[id], m = p.pose(S); let least = Infinity; for (const [, g] of p.geos) for (let k = 0; k < g.v.length; k += 8) { const v = M4.apply(m, [g.v[k], g.v[k + 1], g.v[k + 2]]); least = Math.min(least, Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2])); } return least; };
+  for (const free of [0, 1]) for (const wind of [0, .12, 1, 3.3, 5.25, 6.2, top]) {
+    S.wind = wind; S.free = free; e.pose(); d.fill(S, d); const n = d.pts.length / 3, at = i => Array.from(d.pts.slice(i * 3, i * 3 + 3)); let length = 0; for (let i = 1; i < n; i++) length += Math.hypot(...at(i).map((x, c) => x - at(i - 1)[c]));
+    const first = at(0), last = at(n - 1), now = [length, ...own('fusee', first), ...own('barrel', last)]; was ||= now; now.forEach((x, i) => near(x, was[i], i ? .01 : .05, `${['length', 'end on the fusee', 'end on the barrel'][Math.ceil(i / 3)]} at ${wind} turns`));
+    assert.ok(reach('chainhook', first) < .2 && reach('chainhook1', last) < .2, `the end links are on the hooks at ${wind} turns`);
+  }
+  /* the hook on the barrel: inside behind the wall, outside the chain, and it does not cut into the metal on its way */
+  const B = M.by.barrel.pose(S), z = was[6] + B[14], hook = laid(M.by.chainhook1.pose(S), slice(e, 'chainhook1', z)), wall = laid(B, slice(e, 'barrel', z)), far = hook.map(([p]) => Math.hypot(p[0] - B[12], p[1] - B[13])); assert.ok(Math.min(...far) < 18.95 && Math.max(...far) > 20, 'the hook reaches through the wall'); assert.ok(depth(hook, wall) < .02, 'through a hole');
+  const F = M.by.fusee.pose(S), zf = was[3] + F[14], on = laid(M.by.chainhook.pose(S), slice(e, 'chainhook', zf)); for (const n of [0, 1, 2]) assert.ok(depth(on, laid(F, slice(e, 'fusee', zf, n))) < .02, 'the other one does not cut into the fusee');
+});
+
+test('K1: the chain itself works both stops: it pushes the lever onto the balance at the end and lifts the blade into the way of the fusee when it is wound', () => {
+  const e = clock('k1'), { M, S } = e, top = M.keys[0].max, all = id => { const p = M.by[id], m = p.pose(S), o = []; for (const g of [...[...p.geos].map(q => q[1]), ...p.dyn.map(d => (d.fill(S, d), d.rib))]) for (let k = 0; k < g.v.length; k += 8) o.push(M4.apply(m, [g.v[k], g.v[k + 1], g.v[k + 2]])); return o; };
+  const at = (id, z) => laid(M.by[id].pose(S), slice(e, id, z)), set = (wind, free) => { S.wind = wind; S.free = free; e.pose(); };
+  for (const wind of [3, 1, .5, .3, .2, .11]) {
+    set(wind, 0); const lever = at('balancestop', 17.7), rim = at('balance', 17.7), gap = depth(lever, rim) ? -1 : room(lever, rim); if (wind > .4) assert.ok(gap > 1, `the balance is free at ${wind} turns: ${gap}`); else assert.ok(gap >= 0, 'the lever stops at the rim'); if (wind === .11) assert.ok(gap < .04, 'at the end it lies on the rim: ' + gap);
+    if (wind < .4) { let least = Infinity; for (let z = 4; z < 4.65; z += .05) { const a = at('balancestop', z), b = at('chain', z); if (!a.length || !b.length) continue; assert.ok(depth(a, b) < .02, 'the chain does not cut into the finger'); least = Math.min(least, room(a, b)); } assert.ok(least < .06, `the chain touches the finger at ${wind} turns: ${least}`); }
+  }
+  const blade = [...M.by.fuseeblade.geos][0][1], lo = [0, 1, 2].map(c => Math.min(...blade.v.filter((_, i) => i % 8 === c))), hi = [0, 1, 2].map(c => Math.max(...blade.v.filter((_, i) => i % 8 === c)));
+  for (const left of [1.3, 1, .8, .5, .1, .02, 0]) {
+    set(top - left, 1); const back = M4.inv(M.by.fuseeblade.pose(S)), over = l => l.map(q => M4.apply(back, q)).filter(p => p[0] > lo[0] && p[0] < hi[0]), under = Math.max(...over(all('chain')).filter(p => Math.abs(p[1]) < hi[1] && p[2] < 13).map(p => p[2])) - lo[2], poke = over(all('fusee')).filter(p => p[2] > lo[2] && Math.abs(p[1]) < 5), ahead = lo[1] - Math.max(...poke.map(p => p[1]));
+    if (left > .4) { assert.ok(under < -.05, `the blade rests ${left} turns before the end`); assert.ok(poke.every(p => p[2] > hi[2]), 'and the poke passes over it'); } else near(under, 0, .01, `the blade lies on the chain ${left} turns before the end`);
+    if (!left) { assert.ok(poke.some(p => p[2] < hi[2]), 'the blade stands in the way of the poke'); assert.ok(ahead > 0 && ahead < .04, 'which stops at it: ' + ahead); }
+  }
+});
+
+test('the cable of the weight ends in a sleeve behind the drum: it goes through a hole in the flange and its end is closed', () => {
+  const e = clock('pendulum'), { M, S } = e, at = (id, z) => laid(M.by[id].pose(S), slice(e, id, z));
+  for (const wind of [0, .02, 3, 9.9, 15]) {
+    S.wind = wind; S.free = 1; e.pose(); for (const [z, what] of [[14.2, 'flange'], [15.6, 'sleeve']]) { const cable = at('rope', z), drum = at('drum', z); assert.ok(cable.length > 6 && drum.length > 6, `cable and ${what} are there at ${wind} turns`); assert.ok(depth(cable, drum) < .03, what + ' has a hole for the cable'); assert.ok(room(cable, drum) < .2, what + ' holds the cable'); const c = [0, 1].map(k => cable.reduce((s, q) => s + q[0][k], 0) / cable.length); assert.ok(within([c[0] + 1, c[1]], drum) && within([c[0] - 1, c[1]], drum), what + ' surrounds it'); }
+    /* the faces drawn at the very end */
+    const p = M.by.rope, [, g] = [...p.geos][0], n = 3 * Math.floor(g.i.length / 3 * p.partial(S)); let end = -Infinity, area = 0; for (let k = 0; k < n; k++) end = Math.max(end, g.v[g.i[k] * 8 + 2]);
+    for (let k = 0; k < n; k += 3) { const [a, b, c] = [0, 1, 2].map(j => g.i[k + j] * 8); if ([a, b, c].every(q => g.v[q + 2] > end - .02)) area += ((g.v[b] - g.v[a]) * (g.v[c + 1] - g.v[a + 1]) - (g.v[c] - g.v[a]) * (g.v[b + 1] - g.v[a + 1])) / 2; } near(area, Math.PI * .58 ** 2, .1, `the end is closed at ${wind} turns`); assert.ok(end > 16.3, 'and looks out of the sleeve');
+  }
+});
+
+for (const id of IDS) test(id + ': nothing gets lost at the ends of the winding range', () => {
+  const e = clock(id), { M, S } = e, max = M.keys[0].max, bad = new Set(); S.amp = M.amp.full;
+  for (const share of [0, .001, .5, .999, 1]) for (const free of [0, 1]) for (const lift of [0, 1]) { S.wind = max * share; if (M.alarmTurns) S.aw = M.alarmTurns * share; S.free = free; S.lift = S.alift = lift; S.osc = S.vis = 1e4 + 77.3 * share; e.pose(); for (const p of M.parts) { if (!p.pose(S).every(Number.isFinite)) bad.add(p.id); for (const d of p.dyn) { d.fill(S, d); for (const x of d.rib.v) if (!Number.isFinite(x)) { bad.add(p.id); break; } } } }
+  S.lift = S.alift = 0; assert.deepEqual([...bad], []);
+});
+
+/* Two surfaces that look different and lie in the same plane flicker, because now the one and now the other is in front. Returns the names of all such pairs. */
+function flickering(e, apart = .012, least = .02) {
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], T = [], cells = new Map(), done = new Set(), found = new Map();
+  e.M.parts.forEach((p, n) => {
+    if (p.show && !p.show(e.S)) return; const m = p.pose(e.S), mirrored = dot(cross(m.slice(0, 3), m.slice(4, 7)), m.slice(8, 11)) < 0;
+    [...[...p.geos].map(([mat, g]) => [mat, g.v, g.i, p.partial ? 3 * Math.floor(g.i.length / 3 * p.partial(e.S)) : g.i.length]), ...p.dyn.map(d => (d.fill(e.S, d), [d.mat, d.rib.v, d.rib.i, d.rib.i.length]))].forEach(([mat, v, f, count], k) => {
+      const at = []; for (let i = 0; i < v.length; i += 8) at.push(M4.apply(m, [v[i], v[i + 1], v[i + 2]]));
+      for (let i = 0; i < count; i += 3) { const t = [at[f[i]], at[f[i + 1]], at[f[i + 2]]]; if (mirrored) t.reverse(); const c = cross(sub(t[1], t[0]), sub(t[2], t[0])), size = Math.hypot(...c); if (size > 2e-3) { const n0 = c.map(x => x / size); T.push({ t, n: n0, d: dot(n0, t[0]), id: p.id, own: n * 100 + k, look: JSON.stringify([mat.col, mat.metal, mat.rough, mat.fin, mat.fp]) }); } }
+    });
+  });
+  T.forEach((o, i) => { const a = o.n.map(x => Math.round(x * 40)).join(); for (const s of [0, 1]) { const k = `${a}|${Math.floor(o.d / .05 + s / 2)}|${s}`; const l = cells.get(k); if (l) l.push(i); else cells.set(k, [i]); } });
+  /* area that two triangles in one plane share */
+  const side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), shared = (a, b) => {
+    if (side(...b) < 0) b = [b[0], b[2], b[1]]; let P = a; for (let k = 0; k < 3 && P.length; k++) { const p = b[k], q = b[(k + 1) % 3], N = []; P.forEach((u, i) => { const v = P[(i + 1) % P.length], s = side(p, q, u), t = side(p, q, v); if (s >= 0) N.push(u); if (s * t < 0) N.push([u[0] + (v[0] - u[0]) * s / (s - t), u[1] + (v[1] - u[1]) * s / (s - t)]); }); P = N; }
+    let s = 0; for (let i = 0; i < P.length; i++) { const u = P[i], v = P[(i + 1) % P.length]; s += u[0] * v[1] - u[1] * v[0]; } return Math.abs(s) / 2;
+  };
+  for (const l of cells.values()) {
+    if (l.length < 2) continue; const n0 = T[l[0]].n, u = Math.abs(n0[2]) < .9 ? cross([0, 0, 1], n0) : [1, 0, 0], w = Math.hypot(...u), U = u.map(x => x / w), V = cross(n0, U);
+    const F = l.map(i => { const q = T[i].t.map(p => [dot(p, U), dot(p, V)]), x = q.map(p => p[0]), y = q.map(p => p[1]); return { i, q, x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; }).sort((a, b) => a.x0 - b.x0);
+    for (let a = 0; a < F.length; a++) for (let b = a + 1; b < F.length && F[b].x0 < F[a].x1; b++) {
+      const A = T[F[a].i], B = T[F[b].i]; if (A.own === B.own || A.look === B.look || dot(A.n, B.n) < .9998 || Math.abs(A.d - B.d) > apart || F[a].y0 > F[b].y1 || F[b].y0 > F[a].y1) continue;
+      const k = Math.min(F[a].i, F[b].i) * 1e6 + Math.max(F[a].i, F[b].i); if (done.has(k)) continue; done.add(k); const name = [A.id, B.id].sort().join(' and '); found.set(name, (found.get(name) || 0) + shared(F[a].q, F[b].q));
+    }
+  }
+  return [...found].filter(([, s]) => s > least).map(([n]) => n);
+}
+for (const id of IDS) test(id + ': no two surfaces lie in the same plane and flicker', () => {
+  const e = clock(id); e.S.wind = 3; e.pose(); assert.deepEqual(flickering(e, id === 'manual' ? .006 /* the inner end of the spring lies on the hub of the arbor */ : .012), []);
 });
 
 test('the lug of the hour wheel drops into the slot of the alarm disc and is lifted out without cutting into it', () => {
@@ -681,7 +821,56 @@ test('K1: hands and pipes close the hole in the dial, so what is behind it is le
 });
 
 test('the dial and the movement of a clock each keep their own quality', () => {
-  const e = clock('k1'), at = (yaw, pitch = 0) => { e.cam = { g: { yaw, pitch } }; return X.flowId(); }; X.use(e); assert.match(at(Math.PI), /^k1\/dial/); assert.match(at(Math.PI, .9), /^k1\/dial/); assert.doesNotMatch(at(.3, .4), /dial/); assert.doesNotMatch(at(Math.PI / 2), /dial/, 'seen from the side both can be seen');
+  const e = clock('k1'), home = X.MODELS.k1.home.dist, at = (yaw, pitch = 0, dist = home, layers = {}) => { e.cam = { g: { yaw, pitch, dist } }; e.layers = layers; return X.flowId(); }; X.use(e); assert.match(at(Math.PI), /^k1\/dial/); assert.match(at(Math.PI, .9), /^k1\/dial/); assert.doesNotMatch(at(.3, .4), /dial/); assert.doesNotMatch(at(Math.PI / 2), /dial/, 'seen from the side both can be seen');
+  /* from close up the same wheels take several times as long, and without the dial there is more to be drawn */
+  assert.equal(at(Math.PI, 0, home * 1.05), at(Math.PI)); const steps = [1, .7, .5, .35, .25].map(k => at(Math.PI, 0, home * k)); assert.equal(new Set(steps).size, steps.length, 'every step of the zoom is a view of its own'); assert.notEqual(at(Math.PI, 0, home, { dial: 'hide' }), at(Math.PI, 0, home, { dial: 'show' })); assert.equal(at(Math.PI, 0, home, { dial: 'show' }), at(Math.PI));
+});
+
+test('a view that is new begins like the one with the nearest zoom', () => {
+  const p = new X.Pace(X.FLOWS.map(l => l.cost), 2, X.SHARP), at = id => { p.start(id); return p.level; }; p.known = { 'k1/back/z0': { level: 1 }, 'k1/back/z4': { level: 4 }, 'k1/dial/z3': { level: 0 }, 'alarm/back/z1': { level: 6 } };
+  assert.equal(at('k1/back/z3'), 4); assert.equal(at('k1/back/z7'), 4); assert.equal(at('k1/back/z1'), 1); assert.equal(at('k1/back/z-2'), 1); assert.equal(at('k1/back/z2'), 1, 'between two of them the finer one'); assert.equal(at('k1/side/z4'), 0, 'seen from another side: the finest of this clock');
+});
+
+test('after zooming in and out the picture is soon as fine as before, however often it is repeated', () => {
+  /* ms that a weak graphics card needs for one picture on every level, measured with the K1 from behind without its dial: [from afar, from close up] */
+  const still = [[31, 19, 16, 14, 11, 7, 5, 3], [64, 44, 38, 25, 20, 13, 9, 6]], whole = [[60, 56, 41, 35, 24, 16, 10, 6], [100, 61, 51, 46, 27, 17, 11, 6]];
+  /* `play`: with some speeds two neighbouring levels are equally good */
+  for (const [slow, play] of [[1, 0], [1.1, 1], [1.25, 1], [1.35, 1], [1.5, 0], [1.75, 1], [2, 1], [2.2, 0]]) {
+    let seed = 7; const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647, g = { yaw: 0, pitch: .07, dist: 200 }, a = { modelId: 'k1', layers: { dial: 'hide' }, aspectFit: 1, cam: { g }, R: {}, flow: new X.Pace(X.FLOWS.map(l => l.cost), 2, X.SHARP), pace: new X.Pace(X.LEVELS.map(l => l.cost)) }; a.pace.start('k1'); X.use(a); X.tune(true);
+    /* how long (s) every level was seen, and how often it changed */
+    const go = (seconds, to) => {
+      const from = g.dist, seen = new Array(X.FLOWS.length).fill(0); let changes = 0; for (let t = 0, n = 0; t < seconds * 1e3; n++) {
+        if (to) { g.dist = from * (to / from) ** Math.min(1, t / seconds / 1e3); X.tune(); } const p = to ? a.pace : a.flow, close = Math.min(1, Math.max(0, Math.log(200 / g.dist) / Math.log(200 / 44))), [x, y] = (to ? whole : still).map(l => l[p.level]), work = slow * (x + (y - x) * close) * (.95 + .1 * chance());
+        const ms = Math.max(1, Math.ceil(work / 16.7 - .05)) * 16.7 * (n % 50 === 20 ? 4 : 1); t += ms; seen[p.level] += ms / 1e3; if (p.feed(ms, work)) changes++; a.R.flow = a.flow.level; a.R.level = a.pace.level;
+      }
+      if (to) g.dist = to; return { seen, changes, usual: seen.indexOf(Math.max(...seen)) };
+    };
+    const far = go(24).usual; let near1; for (let k = 0; k < 6; k++) for (const [to, was] of [[44, near1], [200, far]]) {
+      go(1, to); assert.equal(a.pace.id.split('/').pop(), a.flow.id.split('/').pop(), 'the quality while it is being moved belongs to the zoom as well'); const { seen, changes, usual } = go(8), coarser = seen.slice((was ?? usual) + 1 + play).reduce((s, x) => s + x, 0), where = `${slow} times slower, zoom ${k + 1} to ${to}: `; if (to === 44) near1 ??= usual;
+      if (k) assert.ok(coarser < 2.5, `${where}coarser than level ${was} for ${coarser} of 8 s`); if (k > 1 && !play) assert.ok(changes < 2, `${where}${changes} changes although everything is known by now`);
+    }
+  }
+});
+
+test('a coarse picture is kept only as long as it really is faster', () => {
+  /* fixed: ms that every picture takes, full: ms that shrink with the level, card: whether it is the graphics card that takes them */
+  for (const [list, soft, sharp] of [[X.LEVELS, 0, X.LEVELS.length - 1], [X.FLOWS, 2, X.SHARP]]) for (const card of [true, false]) for (const [fixed, full] of [[28, 4], [26, 30], [24, 12], [16, 16], [60, 20], [4, 60], [4, 25], [2, 14], [0, 300]]) {
+    const c = list.map(l => l.cost), last = c.length - 1, time = l => Math.max(16.7, fixed + full * c[l]), what = `${list === X.FLOWS ? 'standing' : 'turning'}, ${fixed} + ${full} ms${card ? '' : ' of the processor'}: `;
+    let clear; const settle = first => {
+      const p = new X.Pace(c, soft, sharp), seen = new Array(c.length).fill(0); let seed = 7; const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647; p.start('k1/z0', first); clear = null;
+      for (let t = 0; t < 60000;) { if (p.level <= X.SHARP) clear ??= t / 1e3; const work = (fixed + full * c[p.level]) * (.95 + .1 * chance()), ms = Math.max(16.7, work); t += ms; if (t > 25000) seen[p.level] += ms; p.feed(ms, card ? work : 5); } assert.ok(Math.max(...seen) > 27000, what + 'it settles'); return seen.indexOf(Math.max(...seen));
+    }, l = settle(0), m = settle(last);
+    assert.ok(l === last || time(l) < 30 || time(l) < 1.5 * time(last), what + `level ${l}, although a simpler picture is much faster`); if (l) assert.ok(time(l - 1) > 1.04 * time(last) && time(l - 1) > 21, what + `level ${l}, although the next finer picture takes hardly longer`);
+    /* from the coarsest level it gets back to nearly the same */
+    if (!card) assert.ok(Math.abs(l - m) <= 3, what + `${l} from above, ${m} from below`); if (list === X.FLOWS && time(X.SHARP) < 30) { assert.ok(m <= X.SHARP, what + 'the standing view gets its full sharpness back, level ' + m); if (time(last) > 21) assert.ok(clear < 3, what + `it is sharp after ${clear} s`); }
+  }
+});
+
+test('if there is less to draw after the view has moved, finer pictures are tried at once and not only after the usual wait', () => {
+  const costs = X.FLOWS.map(l => l.cost); for (const moved of [true, false]) {
+    const p = new X.Pace(costs, 2, X.SHARP); p.start('k1/back/z0', 0); const go = (seconds, full) => { let t = 0, when = null; while (t < seconds * 1e3) { const work = full * costs[p.level], ms = Math.max(16.7, work), was = p.level; t += ms; if (p.feed(ms, work) && p.level < was) when ??= t / 1e3; } return when; };
+    go(90, 70); const level = p.level; assert.ok(level > 0); p.stirred = moved; const when = go(2.5, 14); if (moved) assert.ok(when !== null && when < 2 && p.level < level, `finer after ${when} s: ${level} -> ${p.level}`); else assert.equal(when, null, 'as long as nothing has moved the longer wait counts');
+  }
 });
 
 test('a clock that runs too slowly first loses only sharpness of what moves', () => {
