@@ -10,7 +10,7 @@ const pen = new Proxy({}, { get: (t, k) => /^create.*Gradient$/.test(String(k)) 
 const scope = vm.createContext({ console, performance, document: { createElement: () => ({ getContext: () => pen }) }, window: {} });
 const source = scripts(FILE).join('\n').replace(/\nboot\(\);\s*$/, '\n');
 /* wrapped in a function: global look-ups in a vm context are slow */
-vm.runInContext('(() => {' + source + `;globalThis.X = { MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, oscToPhase, SPEEDS, nearSpeed, plateGeo, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
+vm.runInContext('(() => {' + source + `;globalThis.X = { MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, oscToPhase, SPEEDS, nearSpeed, Pace, Renderer, FLOWS, LEVELS, due, beatClock, sound: a => { ac = a; }, plateGeo, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
 const { X } = scope, { M4, TAU } = X, IDS = Object.keys(X.MODELS);
 const surface = { texture: () => null, upload: () => ({}), refill() {} };
 const built = {};
@@ -409,6 +409,90 @@ test('every part, guide step and control refers to something that exists, in bot
   }
 });
 
+/* a page that draws at the given moments (ms); nothing is really drawn */
+function page(id) {
+  const e = clock(id), canvas = { clientWidth: 1, clientHeight: 1 };
+  return Object.assign(e, { R: { w: 1, render() {} }, canvas, cw: 1, ch: 1, items: () => [], camera: () => null, last: null, explode: 0, explodeGoal: 0, colors: 0, colorsGoal: 0 });
+}
+/* times between two pictures: a fast computer, a slow television, and one that also stutters */
+const DEVICES = { fast: () => 1000 / 60, slow: () => 330, stuttering: i => [90, 700, 160, 1400, 45, 260][i % 6] };
+
+for (const [name, wait] of Object.entries(DEVICES)) test(`a ${name} device shows the real time and ticks evenly, always when a tooth lands`, () => {
+  for (const id of IDS) {
+    const e = page(id), { M, S } = e, beat = 3.6e6 / M.bph, ticks = [];
+    run(e, 4); const start = S.clockT; e.onBeat = (side, at) => ticks.push([at, side]);
+    let now = 1000; e.frame(now); const first = S.clockT, begin = now; for (let i = 0; now < begin + 20000; i++) e.frame(now += wait(i));
+    near(S.clockT - first, (now - begin) / 1000, .02, id + ': clock time'); assert.ok(first - start < .02);
+    near(ticks.length, (now - begin) / beat, 1.5, id + ': number of ticks');
+    for (let i = 1; i < ticks.length; i++) { near(ticks[i][0] - ticks[i - 1][0], beat, beat * .03, `${id}: time from tick ${i - 1} to ${i}`); assert.notEqual(ticks[i][1], ticks[i - 1][1], 'tick and tock take turns'); }
+    /* just before the moment of the tick the escape wheel is still turning quickly, just after it the wheel stands */
+    const at = e.landing(Math.round(S.osc)), wheel = o => { S.osc = S.vis = o; e.pose(); return S.a.escape ?? S.a.escapewheel; }; assert.ok(at !== null, id + ' has a tick');
+    if (M.esc.sol) { const d = .006, turn = (a, b) => Math.abs(wheel(b) - wheel(a)), before = turn(at - 2 * d, at - d / 2), after = turn(at + d / 2, at + 2 * d); assert.ok(before > 4 * after, `${id}: the wheel turns ${before} before and ${after} after the tick`); }
+  }
+});
+
+for (const [name, wait] of Object.entries(DEVICES)) test(`sounds on a ${name} device keep the rhythm although they are planned picture by picture`, () => {
+  const e = page('manual'), starts = [], own = scope.performance; let now = 5000;
+  scope.performance = { now: () => now }; X.sound({ get currentTime() { return Math.floor((now / 1000 - 3) * 100) / 100; } }); Object.assign(X.beatClock, { shift: null, late: 0, delay: .03, skip: 0, usual: 1, peaks: [] });
+  try {
+    run(e, 4); let count = 0; e.onBeat = (side, at) => { const t = X.due(at); assert.ok(count < 40 || t >= now / 1000 - 3 - .01, 'a sound must not be planned for the past'); if (count++ >= 40) starts.push(t); };
+    e.frame(now); for (let i = 0; i < 60000 / wait(0) && now < 65000; i++) e.frame(now += wait(i));
+    assert.ok(starts.length > 100); for (let i = 1; i < starts.length; i++) near(starts[i] - starts[i - 1], .2, .012, 'time between two sounds');
+  } finally { scope.performance = own; X.sound(null); }
+});
+
+test('a single hiccup of a fast device leaves out a few ticks instead of delaying all that follow', () => {
+  const e = page('manual'), own = scope.performance, late = []; let now = 5000, missed = 0;
+  scope.performance = { now: () => now }; X.sound({ get currentTime() { return now / 1000 - 3; } }); Object.assign(X.beatClock, { shift: null, late: 0, delay: .03, skip: 0, usual: .017, peaks: [] });
+  try {
+    run(e, 4); e.onBeat = (side, at) => { const t = X.due(at); if (t === null) missed++; else late.push(t - (at / 1000 - 3)); }; e.frame(now);
+    for (let i = 0; i < 1200; i++) e.frame(now += i === 600 ? 2500 : 1000 / 60); assert.ok(missed >= 9 && missed <= 13, missed + ' ticks left out'); assert.ok(Math.max(...late) < .45, 'the sound follows the picture closely: ' + Math.max(...late));
+    assert.ok(late.slice(-20).every(x => x < .45) && late.slice(0, 40).every(x => x < .06));
+  } finally { scope.performance = own; X.sound(null); }
+});
+
+test('the picture gets simpler only on slow devices, at once, and then settles', () => {
+  const costs = X.LEVELS.map(l => l.cost); costs.forEach((c, i) => assert.ok(!i || c < costs[i - 1], 'levels are ordered from the finest to the cheapest'));
+  /* full: ms for the finest picture, other: ms that do not depend on it, sync: ms between two refreshes of the display */
+  const device = (full, other, sync, seconds = 60) => {
+    const p = new X.Pace(costs), log = []; p.start('manual'); let t = 0, ms = 0, bad = 0, count = 0;
+    for (let i = 0; t < seconds * 1000; i++) { ms = Math.max(1, Math.ceil((full * costs[p.level] + other) / sync - .05)) * sync; if (i % 97 === 50) ms += 180; t += ms; if (t > 15000) { count++; if (ms > 45) bad++; } if (p.feed(ms)) log.push([Math.round(t), p.level]); }
+    return { level: p.level, bad: bad / count, ms: Math.max(1, Math.ceil((full * costs[p.level] + other) / sync - .05)) * sync, log, p };
+  };
+  const fast = device(9, 2, 1000 / 60); assert.equal(fast.log.length, 0, 'a fast device never changes');
+  const thirty = device(9, 2, 1000 / 30); assert.equal(thirty.level, 0, 'a display with 30 pictures per second gets the finest picture back'); assert.ok(thirty.log.length <= 2);
+  const medium = device(38, 2, 1000 / 60); assert.ok(medium.level > 0 && medium.level < 4 && medium.ms < 34); assert.ok(medium.log.length <= 8, 'it settles: ' + medium.log);
+  const tv = device(300, 8, 1000 / 60); assert.ok(tv.ms < 60, 'a television with 3 pictures per second gets at least 17: ' + tv.ms); assert.ok(tv.log[0][0] < 2000, 'the first step comes within two seconds'); assert.ok(tv.log.length <= 8 && tv.bad < .06, 'it settles: ' + tv.log);
+  const cpu = device(4, 60, 1000 / 60); assert.equal(cpu.level, 0, 'a simpler picture that does not help is given up'); assert.ok(cpu.log.length <= 2);
+  const saved = new X.Pace(costs); saved.known = JSON.parse(JSON.stringify(tv.p.known)); saved.start('manual'); assert.equal(saved.level, tv.level, 'the choice is remembered'); saved.start('auto'); assert.equal(saved.level, tv.level, 'another clock starts from it');
+  const later = device(300, 8, 1000 / 60, 400).log.map(l => l[0]).filter(t => t > 200000); assert.ok(later.length <= 4, 'finer pictures are tried less and less often: ' + later);
+});
+
+/* Faces that look away are not drawn, so every surface has to be closed and to face outwards; the parts named in MODELS are drawn from both sides. */
+for (const id of IDS) test(id + ': every surface is closed and faces outwards', () => {
+  const e = clock(id), open = X.MODELS[id].open || [], known = new Set(e.M.parts.map(p => p.id)); for (const p of open) assert.ok(known.has(p), p + ' exists');
+  for (const p of e.M.parts) if (!open.includes(p.id)) for (const [k, { v, i: f }] of [...[...p.geos].map(q => q[1]), ...p.dyn.map(d => { d.fill(e.S, d); return d.rib; })].entries()) {
+    const ids = new Map(), at = new Int32Array(v.length / 8), up = [], root = a => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; };
+    for (let i = 0; i < at.length; i++) { const key = [0, 1, 2].map(c => Math.round(v[i * 8 + c] * 500)).join(); if (!ids.has(key)) { ids.set(key, up.length); up.push(up.length); } at[i] = ids.get(key); }
+    for (let i = 0; i < f.length; i += 3) { const a = root(at[f[i]]); up[root(at[f[i + 1]])] = a; up[root(at[f[i + 2]])] = a; }
+    const pieces = new Map();
+    for (let i = 0; i < f.length; i += 3) {
+      const r = root(at[f[i]]); if (!pieces.has(r)) pieces.set(r, { volume: 0, edges: new Map(), o: f[i] * 8 }); const c = pieces.get(r), [a, b, d] = [0, 1, 2].map(j => [0, 1, 2].map(k => v[f[i + j] * 8 + k] - v[c.o + k]));
+      c.volume += (a[0] * (b[1] * d[2] - b[2] * d[1]) + a[1] * (b[2] * d[0] - b[0] * d[2]) + a[2] * (b[0] * d[1] - b[1] * d[0])) / 6; const [A, B, D] = [at[f[i]], at[f[i + 1]], at[f[i + 2]]];
+      if (A !== B && B !== D && A !== D) for (const [s, q] of [[A, B], [B, D], [D, A]]) { const back = q * 4e6 + s, n = c.edges.get(back) || 0; if (n > 0) c.edges.set(back, n - 1); else c.edges.set(s * 4e6 + q, (c.edges.get(s * 4e6 + q) || 0) + 1); }
+    }
+    for (const c of pieces.values()) { let loose = 0; for (const n of c.edges.values()) loose += n; assert.ok(c.volume > -1e-6, `${p.id}, surface ${k}: a piece is inside out`); assert.ok(loose <= 4, `${p.id}, surface ${k}: a piece has ${loose} open edges`); }
+  }
+});
+
+test('a slowly moving spring is bent again as soon as anything it depends on has moved', () => {
+  for (const id of IDS) for (const p of clock(id).M.parts) for (const d of p.dyn) if (d.of) {
+    const e = clock(id), { S } = e, shape = () => { d.fill(S, d); return Array.from(d.pts); }, k = e.M.keys[0]; e.pose(); const a = shape(), was = d.of(S);
+    for (const r of e.M.keys) S[r.value] = Math.max(0, S[r.value] - .31); S.clockT += 9000; S.osc += 9000 * e.M.bph / 3600; e.pose(); const b = shape(), now = d.of(S);
+    assert.ok(k && now.every(Number.isFinite)); if (a.some((x, i) => Math.abs(x - b[i]) > .01)) assert.ok(now.some((x, i) => Math.abs(x - was[i]) > 2e-4), `${id}/${p.id} moved unnoticed`);
+  }
+});
+
 test('the phase slider and the speed steps are reversible', () => {
   for (const id of IDS) { X.use(clock(id)); for (let p = 0; p < 2; p += .13) near(X.oscToPhase(X.phaseToOsc(p)), p, 1e-9, id); }
   X.SPEEDS.forEach((s, i) => assert.equal(X.nearSpeed(s), i));
@@ -418,4 +502,82 @@ test('the page is self-contained', () => {
   const html = readHtml(FILE);
   assert.doesNotMatch(html, /<(?:script|link|img|iframe)\b[^>]*\b(?:src|href)\s*=/i);
   assert.doesNotMatch(html, /\b(?:fetch|importScripts|XMLHttpRequest|WebSocket)\s*\(|@import|url\(\s*["']?https?:/);
+});
+
+test('a covered window or a display that saves power does not make the picture simpler', () => {
+  const costs = X.LEVELS.map(l => l.cost); for (const list of [X.LEVELS, X.FLOWS]) list.forEach((l, i) => assert.ok(!i || l.cost < list[i - 1].cost, 'levels are ordered from the finest to the cheapest'));
+  /* work: ms the graphics card needs for the finest picture, gap: ms between two pictures */
+  const see = (work, gap, seconds = 40) => { const r = Object.create(X.Renderer.prototype), p = new X.Pace(costs); let worst = 0; p.start('k1'); for (let i = 0, t = 0; t < seconds * 1000; i++) { r.since = null; r.spent = work * costs[p.level]; const g = gap(i, r.spent), ms = r.took(g); t += g; if (ms !== null) p.feed(ms); worst = Math.max(worst, p.level); } return { last: p.level, worst }; };
+  assert.equal(see(12, i => i % 2 ? 16.7 : 970).worst, 0, 'one picture per second, now and then a few more'); assert.equal(see(12, () => 1000).worst, 0, 'one picture per second'); assert.equal(see(9, () => 33.3).worst, 0, 'a display with 30 pictures per second');
+  assert.ok(see(330, (i, w) => Math.max(16.7, w)).last >= 4, 'a slow graphics card still gets a simpler picture'); assert.ok(see(1500, (i, w) => Math.max(16.7, w)).last >= 6, 'a very slow one too');
+  const lying = new X.Pace(costs), r = Object.create(X.Renderer.prototype); lying.start('k1'); r.since = null; r.spent = 0; for (let t = 0; t < 20000;) { const g = 330 * costs[lying.level] + 5; t += g; lying.feed(r.took(g)); } assert.ok(lying.level >= 4, 'also when the device does not tell how long it has worked');
+});
+
+test('moving parts are made slightly simpler for more pictures per second, but only if it helps', () => {
+  /* time: ms between two pictures at a level; returns the levels in the course of three minutes */
+  const see = time => { const p = new X.Pace(X.FLOWS.map(l => l.cost), 2), at = []; p.start('k1'); for (let t = 0; t < 180000;) { const ms = time(p.level); t += ms; p.feed(ms); at.push(p.level); } return { last: at.at(-1), changes: at.filter((l, i) => i && l !== at[i - 1]).length, share: l => at.filter(q => q === l).length / at.length }; };
+  const k1 = see(l => [23.5, 22, 19.9][l] ?? 17); assert.ok(k1.share(2) > .85, 'the K1 at 4K runs more evenly'); assert.ok(k1.changes < 12, 'and does not keep changing');
+  const stuck = see(() => 25); assert.ok(stuck.share(0) > .9, 'a limit that has nothing to do with drawing costs no quality'); assert.ok(stuck.changes < 6); assert.equal(see(() => 16.7).changes, 0); assert.ok(see(l => 200 * X.FLOWS[l].cost).last >= 6, 'a slow device goes on to simpler pictures');
+});
+
+test('every view of a clock keeps its own quality and a new one begins with the finest that was good elsewhere', () => {
+  const p = new X.Pace(X.FLOWS.map(l => l.cost)); p.start('k1/0', 0); assert.ok(p.fresh); p.known = { 'k1/0': { level: 1 }, 'k1/6': { level: 3 }, 'manual/2': { level: 0 } };
+  p.start('k1/6'); assert.equal(p.level, 3); p.start('k1/7'); assert.equal(p.level, 1); assert.ok(!p.fresh); p.start('k1/0'); assert.equal(p.level, 1); p.start('manual'); assert.equal(p.level, 0); p.start('alarm/1'); assert.ok(p.fresh);
+});
+
+/* what the engine does when a clock is loaded, without a display */
+function drawable(id) { const e = clock(id); for (const p of e.M.parts) p.meshes = [...[...p.geos.keys()].map(mat => ({ mat })), ...p.dyn.map(d => ({ mat: d.mat, dyn: d }))]; e.movers(e.M); return e; }
+
+test('parts that are drawn only once stand still while the clock is going', () => {
+  for (const id of IDS) {
+    const e = drawable(id), { M, S } = e, osc = S.osc; assert.equal(e.S, S, 'the clock itself was left alone'); assert.equal(S.osc, osc);
+    const still = M.parts.filter(p => !p.moves), was = still.map(p => p.pose(S).slice()), names = new Set(M.parts.filter(p => p.moves).map(p => p.id)); assert.ok(still.length > 6, id + ': many parts stand'); for (const p of ['escapewheel', id === 'pendulum' ? 'anchor' : 'balance', 'hourhand', 'minutehand', ...(id === 'auto' ? ['rotor', 'eccentric', 'magiclever', 'transwheel'] : [])]) assert.ok(names.has(p), `${id}: ${p} moves`);
+    run(e, 20); e.speed = 60; run(e, 20); still.forEach((p, i) => p.pose(S).forEach((x, k) => near(x, was[i][k], 1e-6, `${id}: ${p.id} stands`)));
+    for (const p of M.parts) for (const q of p.meshes) if (p.moves) assert.ok(q.moves, p.id + ' moves with all its surfaces');
+  }
+});
+
+test('only the arms and screws of a balance are smeared, along the way they really turn', () => {
+  for (const id of IDS) {
+    const e = drawable(id), { M, S } = e; if (id === 'pendulum') { assert.ok(!M.fast); continue; } assert.deepEqual([...M.fast].map(p => p.id), ['balance']); const b = M.fast[0], plain = b.meshes.filter(q => !q.mat.swirl).length; assert.ok(plain > 0 && plain < b.meshes.length);
+    run(e, 5); let top = 0; for (let i = 0; i < 120; i++) { e.simulate(1 / 240); top = Math.max(top, Math.abs(b.speed)); } near(top / (S.amp * Math.PI / 180 * Math.PI * M.bph / 3600), 1, .02, id + ': greatest speed');
+    e.speed = .01; let slow = 0; for (let i = 0; i < 240; i++) { e.simulate(1 / 60); slow = Math.max(slow, Math.abs(b.speed)); } assert.ok(slow <= top * .0101, 'slowed down it is smeared a hundred times less'); e.paused = true; e.simulate(1 / 60); assert.ok(Math.abs(b.speed) < .01, 'stopped it is sharp');
+  }
+});
+
+test('the picture of the parts at rest is used only as long as it is true', () => {
+  const r = Object.create(X.Renderer.prototype), done = () => {}; Object.assign(r, { moved: new Map(), flow: 0, tex: {}, shadow: done, postInit: done, occlusion: done, glow: done, hulls: done, layers: function* () {} });
+  const cam = { eye: [0, 0, 100], at: [0, 0, 0], up: [0, 1, 0], fov: .45, near: 10, far: 200, radius: 40, center: [0, 0, 0], depth: 40, unit: 1 }, mesh = (count = 30) => ({ count }), at = (x, a = 0) => M4.pose(x, 0, 0, a);
+  const plate = mesh(), bridge = mesh(), wheel = mesh(), spring = mesh(), scene = (o = {}) => [{ key: plate, m: at(0) }, { key: bridge, m: at(5) }, { key: wheel, m: at(2, .3), moves: true }, { key: spring, m: at(1), moves: true, turn: 4 }].map(q => ({ mesh: q.key, alpha: 1, tint: null, hot: 0, turn: 0, ...q, ...(o.of === q.key ? o : {}) }));
+  const build = items => { for (const _ of r.build(items, cam, 800, 600)); return r.still; }, keys = l => l && [...l].map(i => i.key), all = scene(); assert.equal(r.loose(all, cam, 800, 600), null, 'nothing has been drawn yet'); build(all);
+  assert.deepEqual(keys(r.loose(all, cam, 800, 600)), [wheel, spring], 'only moving parts are added'); assert.deepEqual(keys(r.loose(scene({ of: wheel, m: at(2, .9) }), cam, 800, 600)), [wheel, spring]);
+  assert.deepEqual(keys(r.loose(scene({ of: bridge, hot: 1 }), cam, 800, 600)), [bridge, wheel, spring], 'a part under the pointer lights up on top of the picture');
+  assert.equal(r.loose(all, { ...cam, eye: [1, 0, 100] }, 800, 600), null, 'the view has turned'); assert.equal(r.loose(all, cam, 801, 600), null, 'another size'); assert.equal(r.loose(all.slice(1), cam, 800, 600), null, 'a part has gone'); assert.equal(r.loose([...all, { ...all[0], key: mesh() }], cam, 800, 600), null, 'a new part'); assert.equal(r.loose(scene({ of: plate, alpha: .5 }), cam, 800, 600), null, 'a part fades'); assert.equal(r.loose(scene({ of: plate, tint: [1, 0, 0, 1] }), cam, 800, 600), null, 'colours');
+  const turned = scene({ of: bridge, m: at(5, .1) }); assert.equal(r.loose(turned, cam, 800, 600), null, 'a part at rest has moved'); build(turned); assert.deepEqual(keys(r.loose(scene({ of: bridge, m: at(5, .2) }), cam, 800, 600)), [bridge, wheel, spring], 'from now on it counts as moving');
+});
+
+test('the unfinished picture of the parts at rest is not painted over', () => {
+  const r = Object.create(X.Renderer.prototype), done = () => {}, seen = []; Object.assign(r, { w: 800, h: 600, size: {}, tex: {}, room: k => [800 * k, 600 * k], shadow: done, outline: done, postInit: done, occlusion: done, glow: done, join: done, layers: function* (items, v, w, h, o) { seen.push(o); } });
+  const cam = { eye: [0, 0, 100], at: [0, 0, 0], up: [0, 1, 0], fov: .45, near: 10, far: 200, radius: 40, center: [0, 0, 0], depth: 40, unit: 1 }, look = () => { seen.length = 0; r.whole([], cam, {}); return seen[0]; };
+  X.LEVELS.forEach((l, level) => { if (!l.fine) return; Object.assign(r, { level, flow: 0, job: null }); const free = look(); r.job = {}; const o = look(), rest = 'X'; assert.notEqual(o.ms, rest, 'while the parts at rest are being drawn their buffers are left alone'); if (free.ms === rest) assert.ok(o.samples < 2, 'and no second set of them is needed'); });
+});
+
+test('no function of a class is replaced by another one of the same name', () => {
+  const text = require('node:fs').readFileSync(FILE, 'utf8'), classes = [...text.matchAll(/^class (\w+)[^\n]*\{\n([\s\S]*?)^\}/gm)]; assert.ok(classes.length >= 3, 'classes were found');
+  for (const [, name, body] of classes) { const names = [...body.matchAll(/^  (?:static |async )?(?:get |set )?\*?(\w+)\([^\n]*\{/gm)].map(m => m[1]).filter(n => !['if', 'for', 'while', 'switch'].includes(n)); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], name); }
+  assert.ok(classes.find(c => c[1] === 'Renderer')[2].includes('  full(prog'), 'the renderer was examined');
+});
+
+test('a slow graphics card gets the next picture only when it has finished, and the clock still keeps time', () => {
+  const r = Object.create(X.Renderer.prototype), now = performance.now(); Object.assign(r, { since: null, spent: 0, sent: 0 }); assert.equal(r.behind(), false, 'nothing to wait for'); Object.assign(r, { since: now - 30, sent: 2, spent: 50 }); assert.equal(r.behind(), false, 'a fast card may work on several pictures'); r.sent = 4; assert.equal(r.behind(), true, 'but not on many');
+  Object.assign(r, { sent: 1, spent: 300 }); assert.equal(r.behind(), true, 'a slow one on a single one'); r.since = now - 3e4; assert.equal(r.behind(), false, 'it is not waited for ever');
+  const e = clock('manual'), canvas = { clientWidth: 1, clientHeight: 1 }; let drawn = 0, wait = false; Object.assign(e, { R: { w: 1, render() { drawn++; }, behind: () => wait }, canvas, cw: 1, ch: 1, items: () => [], camera: () => null, last: null, explode: 0, explodeGoal: 0, colors: 0, colorsGoal: 0 });
+  let t = 1000; e.frame(t); const from = e.S.clockT, t0 = t; for (let i = 0; i < 600; i++) { wait = i % 20 !== 0; e.frame(t += 1000 / 60); } wait = false; e.frame(t += 1000 / 60); assert.ok(drawn < 40, 'pictures are left out'); near((e.S.clockT - from) / ((t - t0) / 1000), 1, .01, 'speed of the clock');
+});
+
+test('what lies outside the view is not drawn', () => {
+  const r = Object.create(X.Renderer.prototype), cam = { eye: [0, 0, 100], at: [0, 0, 0], up: [0, 1, 0], fov: .45, near: 10, far: 200, radius: 40, center: [0, 0, 0], depth: 40, unit: 1 }, v = r.look(cam, 1.5), box = (x, y, z, s = 1) => ({ lo: [-s, -s, -s], hi: [s, s, s], m: M4.tr(x, y, z), c: [0, 0, 0], alpha: 1, mat: {} });
+  const middle = box(0, 0, 0), a = r.extent(middle, v.VP); near(a[0] + a[2], 1, 1e-6, 'centre'); near(a[1] + a[3], 1, 1e-6, 'centre'); near(middle.d0, 99, 1e-6, 'nearest point'); near(middle.d1, 101, 1e-6, 'farthest point');
+  for (const [x, y, z] of [[60, 0, 0], [-60, 0, 0], [0, 40, 0], [0, -40, 0], [0, 0, 150]]) assert.equal(r.extent(box(x, y, z), v.VP), null, [x, y, z] + ' is outside'); assert.ok(r.extent(box(33, 0, 0, 5), v.VP), 'a part cut by the edge is drawn'); assert.deepEqual([...r.extent(box(0, 0, 95, 20), v.VP)], [0, 0, 1, 1], 'a part around the eye may be anywhere');
+  const near1 = box(0, 0, 20), l = r.sorted([middle, near1, box(90, 0, 0), { ...box(1, 1, 1), alpha: .3 }], v); assert.deepEqual([l.solid.length, l.thin.length], [2, 1]); assert.equal(l.solid[0], near1, 'the nearest part comes first');
 });
