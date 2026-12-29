@@ -11,7 +11,7 @@ const pen = new Proxy({}, { get: (t, k) => /^create.*Gradient$/.test(String(k)) 
 const scope = vm.createContext({ console, performance, document: { createElement: () => ({ getContext: () => pen }) }, window: {} });
 const source = scripts(FILE).join('\n').replace(/\nboot\(\);\s*$/, '\n');
 /* wrapped in a function: global look-ups in a vm context are slow */
-vm.runInContext('(() => {' + source + `;globalThis.X = { axes, DUSK, FS_OUT, FS_LAY, FINEST, FS_RING, VS_RING, FS_BAKE, FS_BLOOM, FS_SPAN, FS_HOLD, VS_TRAIL, FS_TRAIL, tabled, WIDE, TIMES, slabs, gaps, parted, joined, bared, filled, without, ring, veil, meet, ready: a => { ui.ready = a; }, MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, oscToPhase, SPEEDS, nearSpeed, Pace, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, FS_FLAT, mark, pieces, crop, flowId, tune, due, beatClock, swift, spun, spunTeeth, stays, spread, radical, gist, input, FS_MAIN, FS_HIDE, MAT, FIN, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
+vm.runInContext('(() => {' + source + `;globalThis.X = { slidingBridle, axes, DUSK, FS_OUT, FS_LAY, FINEST, FS_RING, VS_RING, FS_BAKE, FS_BLOOM, FS_SPAN, FS_HOLD, VS_TRAIL, FS_TRAIL, tabled, WIDE, TIMES, slabs, gaps, parted, joined, bared, filled, without, ring, veil, meet, ready: a => { ui.ready = a; }, MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, oscToPhase, SPEEDS, nearSpeed, Pace, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, FS_FLAT, mark, pieces, crop, flowId, tune, due, beatClock, swift, spun, spunTeeth, stays, spread, radical, gist, input, FS_MAIN, FS_HIDE, MAT, FIN, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
 const { X } = scope, { M4, TAU } = X, IDS = Object.keys(X.MODELS);
 const surface = { texture: () => null, upload: () => ({}), refill() {} };
 const built = {};
@@ -454,6 +454,34 @@ test('the automatic is wound by its rotor and slips when full', () => {
   e.setWind(1); e.S.shake = 2.5; run(e, 3); assert.ok(e.S.wind <= e.M.power.turns); assert.ok(e.S.slip > 0);
 });
 
+test('the bridle of the automatic leans on the steep side of a groove, jumps from groove to groove and never cuts into the wall', () => {
+  const e = clock('auto'), { M, S } = e, hop = TAU / 6, strip = M.by.springhook.dyn[0], coil = M.by.mainspring.dyn[0], b = X.slidingBridle({ rb: 6.88, t: .22, z: 1.25 }, .125);
+  /* what the ribbon looks like, as distances from the axis; the outer side of it in the frame of the barrel */
+  const outside = () => { strip.fill(S, strip); const v = strip.rib.v, o = []; for (let k = 0; k < v.length; k += 8) if (v[k + 2] > 1.25) o.push([Math.atan2(v[k + 1], v[k]) + S.a.hook - S.a.barrel, Math.hypot(v[k], v[k + 1])]); return o; };
+  const room = () => outside().reduce((m, [a, r]) => Math.min(m, b.wallAt(a) - r), 9);
+  e.setWind(.5); e.pose(); const rest = room(); assert.ok(rest > -.002 && rest < .01, 'it lies on the wall: ' + rest);
+  /* the pull of the spring goes towards smaller angles, there the end cannot go on, but nothing holds it back */
+  S.slip = .006; e.pose(); assert.ok(room() < -.01, 'the steep side stands in the way'); S.slip = -.006; e.pose(); assert.ok(room() > -.002, 'the other way is free'); S.slip = 0;
+  for (let i = 0; i <= 60; i++) { S.skid = hop * (1 - i / 60); S.slip = hop * i / 60; S.wind = M.power.turns - i / 360; e.pose(); assert.ok(room() > -.012, `it cuts into the wall in the jump: ${i} ${room()}`); }
+  /* it keeps clear of the next coil, however far the spring is wound */
+  S.skid = S.slip = 0; for (const w of [0, .25, .5, .75, 1]) { e.setWind(w); e.pose(); strip.fill(S, strip); coil.fill(S, coil); for (let i = 0; i < b.n; i += 3) { if (b.angles[i] < .02) continue; const r = Math.hypot(strip.pts[3 * i], strip.pts[3 * i + 1]) - b.t / 2; for (let k = 40; k < 640; k++) { const a = Math.atan2(coil.pts[3 * k + 1], coil.pts[3 * k]) - S.a.hook - b.angles[i]; if (Math.abs(a - TAU * Math.round(a / TAU)) < .02) assert.ok(Math.hypot(coil.pts[3 * k], coil.pts[3 * k + 1]) + .0625 < r, 'the next coil is touched at ' + w); } } }
+});
+
+test('a full automatic gives way by one groove at a time, at every speed, and by hand as well', () => {
+  for (const speed of [1, 20, 600]) {
+    const e = clock('auto'), { S, M } = e, hop = TAU / 6; e.setWind(1); S.act = 1; e.speed = speed; let gain = 0, jumps = 0, was = 0, low = 9, whole = 0;
+    for (let i = 0; i < 60; i++) {
+      const arbor = S.a.barrel - TAU * S.wind - S.slip; e.simulate(1 / 60); assert.ok(S.a.barrel - TAU * S.wind - S.slip <= arbor + 1e-2 * speed, 'the arbor does not run back'); assert.ok(S.wind <= M.power.turns + 1e-3); low = Math.min(low, S.wind); assert.ok(S.gain >= gain - 1e-9); gain = S.gain;
+      if (!S.skid) { const n = S.slip / hop; near(n, Math.round(n), 1e-6, 'it rests in a groove'); whole++; } if (S.slip > was) jumps++; was = S.slip;
+    }
+    assert.ok(jumps > 0 && whole > 0, 'it jumps at ' + speed); assert.ok(low > M.power.turns - .18, 'it gives way by one groove only: ' + low);
+  }
+  /* wound by hand, even while the watch stands still */
+  const e = clock('auto'), { S } = e; e.paused = true; e.setWind(1); S.windCmd = 1; const crown = S.a.windpin; run(e, 3); assert.ok(S.slip > TAU / 6 * 1.9, 'by hand: ' + S.slip); assert.ok(Math.abs(S.a.windpin - crown) > 1, 'the crown goes on turning');
+  /* so fast that single jumps cannot be seen, nothing that is told or shown trembles */
+  const f = clock('auto'); f.setWind(1); f.S.act = 1; f.speed = 600; run(f, .5); const seen = new Set(), coils = new Set(); for (let i = 0; i < 30; i++) { f.simulate(1 / 60); const T = f.glance(1 / 60); seen.add(f.share()); coils.add(T.a.hook === T.a.barrel ? f.M.by.mainspring.dyn[0].of(T)[1] : -1); } assert.equal(seen.size, 1); assert.deepEqual([...coils], [0]);
+});
+
 test('nothing stands in the way of the rotor: the bridge stands beside its weight and screw, and the post of the rotor on the bridge', () => {
   const e = clock('auto'), { M, S } = e, rotor = M.by.rotor, corners = (p, m) => [...p.geos.values()].flatMap(g => { const o = []; for (let k = 0; k < g.v.length; k += 8) o.push(M4.apply(m, [g.v[k], g.v[k + 1], g.v[k + 2]])); return o; }), box = l => [0, 1, 2].map(c => [Math.min(...l.map(p => p[c])), Math.max(...l.map(p => p[c]))]);
   /* what the rotor sweeps over: for every distance from its axis the lowest metal in any position */ const m = rotor.pose(S), axis = [m[12], m[13]], low = new Map(), R = p => Math.hypot(p[0] - axis[0], p[1] - axis[1]); for (const g of rotor.geos.values()) for (let k = 0; k < g.i.length; k += 3) { const t = [0, 1, 2].map(j => M4.apply(m, [0, 1, 2].map(c => g.v[8 * g.i[k + j] + c]))); for (let a = 0; a <= 4; a++) for (let b = 0; a + b <= 4; b++) { const p = [0, 1, 2].map(c => t[0][c] + (t[1][c] - t[0][c]) * a / 4 + (t[2][c] - t[0][c]) * b / 4), r = Math.round(R(p) * 10); low.set(r, Math.min(low.get(r) ?? Infinity, p[2])); } }
@@ -667,7 +695,7 @@ function flickering(e, apart = .012, least = .02) {
     if (l.length < 2) continue; const n0 = T[l[0]].n, u = Math.abs(n0[2]) < .9 ? cross([0, 0, 1], n0) : [1, 0, 0], w = Math.hypot(...u), U = u.map(x => x / w), V = cross(n0, U);
     const F = l.map(i => { const q = T[i].t.map(p => [dot(p, U), dot(p, V)]), x = q.map(p => p[0]), y = q.map(p => p[1]); return { i, q, x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; }).sort((a, b) => a.x0 - b.x0);
     for (let a = 0; a < F.length; a++) for (let b = a + 1; b < F.length && F[b].x0 < F[a].x1; b++) {
-      const A = T[F[a].i], B = T[F[b].i]; if (A.own === B.own || A.look === B.look || dot(A.n, B.n) < .9998 || Math.abs(A.d - B.d) > apart || F[a].y0 > F[b].y1 || F[b].y0 > F[a].y1) continue;
+      const A = T[F[a].i], B = T[F[b].i]; if (A.own === B.own || A.look === B.look || dot(A.n, B.n) < .9998 || Math.min(...B.t.map(p => Math.abs(dot(A.n, p) - A.d)), ...A.t.map(p => Math.abs(dot(B.n, p) - B.d))) > apart /* measured at the place itself: seen from far away, planes that are turned a little against each other seem to meet */ || F[a].y0 > F[b].y1 || F[b].y0 > F[a].y1) continue;
       const k = Math.min(F[a].i, F[b].i) * 1e6 + Math.max(F[a].i, F[b].i); if (done.has(k)) continue; done.add(k); const name = [A.id, B.id].sort().join(' and '); found.set(name, (found.get(name) || 0) + shared(F[a].q, F[b].q));
     }
   }
@@ -838,6 +866,40 @@ test('a covered window or a display that saves power does not make the picture s
   const lying = new X.Pace(costs), r = Object.create(X.Renderer.prototype); lying.start('k1'); r.since = null; r.spent = 0; for (let t = 0; t < 20000;) { const g = 330 * costs[lying.level] + 5; t += g; lying.feed(r.took(g)); } assert.ok(lying.level >= 4, 'also when the device does not tell how long it has worked');
 });
 
+/* the governor on a device. script: ms that the page needs on its processor for a picture, card: ms that the graphics card needs for the finest one, warm: how much longer the first pictures take, waits: the page can go on only when the card is ready, odd: ms that single pictures take longer */
+function device({ script, card, warm = 0, waits = false, odd = () => 0, seconds = 90, costs = X.LEVELS, soft, sharp }) {
+  const p = new X.Pace(costs.map(l => l.cost), soft, sharp), time = costs.map(() => 0); p.start('k1/back/z0'); p.skip = 3; let seed = 7, t = 0, n = 0, changes = 0; const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; t < seconds * 1000; i++) {
+    const c = card * costs[p.level].cost * (.95 + .1 * chance()), own = (script + warm * Math.exp(-i / 6)) * (.85 + .3 * chance()) + odd(i), s = waits ? Math.max(own, c) : own, ms = Math.max(1, Math.ceil(Math.max(s + 1.5, c) / 16.67 - .05)) * 16.67;
+    t += ms; n++; time[p.level] += ms; if (p.feed(ms, waits ? s + 2 : s + c + Math.min(s, 6) * chance(), s + 1.5)) changes++;
+  }
+  return { level: p.level, changes, share: time.map(x => x / t), fps: n / t * 1000 };
+}
+test('a level that hardly helps does not end the search while the graphics card is the limit', () => {
+  const run = (ms, costs, soft, sharp, seed) => { const p = new X.Pace(costs.map(l => l.cost), soft, sharp), log = [], share = costs.map(() => 0); p.start('k1/back/z0'); let t = 0; const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647; while (t < 30000) { const g = ms[p.level] * (.9 + .2 * chance()), d = Math.max(1, Math.round(g / 16.67 + chance() * .4 - .1)) * 16.67; t += d; share[p.level] += d; if (p.feed(d, g * 1.6 + 4, 2)) log.push([Math.round(t), p.level]); } return { log, share: share.map(x => x / t), text: JSON.stringify(log) }; };
+  /* times measured close to the escape wheel: the first levels save next to nothing, the fourth one nearly half of the time */
+  for (let seed = 1; seed < 9; seed++) { const { log, share, text } = run([31, 30.5, 30, 18, 16, 13, 11, 9], X.FLOWS, 2, X.SHARP, seed * 7919), t = log.find(([, l]) => l === 3); assert.ok(t && t[0] < 2500, `a level that helps is found soon: ${text}`); assert.ok(log.every(([, l]) => l > 0), `without going back first: ${text}`); assert.ok(share[3] > .8, `and it stays: ${text}`); }
+  /* where no level helps the finest picture stays, and soon */
+  for (const [costs, soft, sharp] of [[X.LEVELS], [X.FLOWS, 2, X.SHARP]]) { const { log, share, text } = run(costs.map(() => 40), costs, soft, sharp, 7919); assert.ok(share[0] > .85, text); assert.ok(log.length <= 4 && log.at(-1)[0] < 5000 && log.at(-1)[1] === 0, text); }
+});
+for (const [name, o] of [['while the clock is turned', {}], ['while the view stands', { costs: X.FLOWS, soft: 2, sharp: X.SHARP }]]) test(name + ': a slow processor with a good graphics card keeps the finest picture, a slow graphics card gets a simpler one', () => {
+  for (const [script, card, warm] of [[2, 12, 0], [9, 3, 300], [13, 4, 400], [20, 4, 900], [20, 14, 900], [28, 6, 900]]) {
+    const d = device({ script, card, warm, ...o }), at = `${script} ms on the processor, ${card} ms on the card: `; assert.equal(d.level, 0, at); assert.ok(d.share[0] > .93, at + d.share.map(x => x.toFixed(2))); assert.ok(d.share[0] + d.share[1] > .9999, at + 'at most one step is tried'); assert.ok(d.changes <= 2, at + d.changes);
+  }
+  const slow = device({ script: 3, card: 300, ...o }); assert.ok(slow.level >= 5 && slow.fps > 20, `a slow card: level ${slow.level}, ${slow.fps} pictures a second`); assert.ok(slow.share[0] < .04, 'and at once');
+  const both = device({ script: 20, card: 120, warm: 500, ...o }); assert.ok(both.level >= 3 && both.level <= 6 && both.fps > 24, `both slow: level ${both.level}, ${both.fps} pictures a second`);
+  /* the page looks busy all the time, but it only waits */ const waits = device({ script: 10, card: 300, waits: true, ...o }); assert.ok(waits.level >= 5 && waits.fps > 20, `a page that waits: level ${waits.level}, ${waits.fps} pictures a second`);
+  /* something is made ready now and then */ const rare = device({ script: 6, card: 9, odd: i => i % 9 === 4 ? 170 : 0, ...o }); assert.equal(rare.changes, 0, 'single long pictures say nothing about the others');
+});
+
+test('the work of the graphics card is not overrated when the processor is too busy to look when it is done', () => {
+  const own = scope.performance, r = Object.create(X.Renderer.prototype); let now = 0, todo = null, ready = 0; r.gl = card({ isContextLost: () => false, fenceSync: () => ({}), SIGNALED: 1, getSyncParameter: () => now >= ready ? 1 : 0 });
+  const seen = (done, ...looks) => { ready = done; r.since = null; r.spent = 0; now = 2; r.clock(0); for (now of looks) { const f = todo; todo = null; if (f) f(); } return r.spent; };
+  scope.performance = { now: () => now }; scope.setTimeout = f => { todo = f; }; try {
+    assert.equal(seen(10, 5, 9, 12, 16), 12, 'it was ready at the third look'); assert.equal(todo, null); assert.equal(seen(10, 5, 9, 41, 45), 25, 'somewhere between the two looks'); assert.equal(seen(3, 40), 21, 'the picture was sent after 2 ms');
+  } finally { scope.performance = own; delete scope.setTimeout; }
+});
+
 test('moving parts are made slightly simpler for more pictures per second, but only if it helps', () => {
   /* time: ms between two pictures at a level; returns the levels in the course of three minutes */
   const see = time => { const p = new X.Pace(X.FLOWS.map(l => l.cost), 2), at = []; p.start('k1'); for (let t = 0; t < 180000;) { const ms = time(p.level); t += ms; p.feed(ms); at.push(p.level); } return { last: at.at(-1), changes: at.filter((l, i) => i && l !== at[i - 1]).length, share: l => at.filter(q => q === l).length / at.length }; };
@@ -1001,6 +1063,77 @@ test('only wheels that pass by more than half a tooth between two pictures becom
     const keys = new Set(last.map(i => i.key)); assert.equal(keys.size, last.length, 'every piece has a key of its own');
     e.paused = true; e.items(1 / 60); assert.deepEqual(names([e.items(1 / 60)]), [], id + ': stopped it is sharp'); e.paused = false; e.speed = 1; watch(e, .5); assert.deepEqual(names(watch(e, .5)).filter(n => !['fifth', 'lock', 'fly'].includes(n)), [], id + ': back at its real speed');
   }
+});
+
+test('while single steps are shown the balance stays smeared with its spring, and between two steps nothing has to be drawn anew', () => {
+  let shown = 0; for (const id of IDS) {
+    const e = loaded(id), { M, S } = e; if (S.act) S.act = 0; const bent = M.parts.filter(p => p.dyn.some(d => d.swings)); assert.ok(bent.length && bent.every(p => !p.waits), `${id}: a spring that bends with the swing never rests`); if (M.by.hairspring) assert.ok(bent.includes(M.by.hairspring), id);
+    e.speed = 5; watch(e, .5); if (!e.rush || e.even) continue; shown++; assert.ok(M.groups.some(g => g.parts.includes(M.by.hairspring) && g.when(e.seen)), `${id}: the spring is seen in all its places`);
+    const swing = new Set(M.parts.filter(p => p.swings && !p.waits || bent.includes(p)).map(p => p.n)), names = l => new Map(l.map(q => [q.key, q])); let was = null, stood = 0; for (let i = 0; i < 90; i++) {
+      const now = names(watch(e, .01)[0]), a = M.by.escapewheel.angle(e.seen), lam = e.seen.lam; if (was) { const stands = Math.abs(a - was.a) < 1e-6 && Math.abs(lam - was.lam) < 1e-6; if (stands) stood++; for (const [k, q] of now) { const o = was.now.get(k); if (!stands && !swing.has(q.id) && !q.copies) continue; assert.ok(o, `${id}: the same pieces as before`); assert.equal(q.turn, o.turn, `${id}: ${(M.parts[q.id - 1] || {}).id} is formed anew`); assert.equal(q.look, o.look, id); q.m.forEach((x, j) => near(x, o.m[j], 1e-6, `${id}: ${(M.parts[q.id - 1] || {}).id} has moved`)); } } was = { a, lam, now: new Map([...now].map(([k, q]) => [k, { ...q, m: [...q.m] }])) };
+    }
+    if (id !== 'k1') assert.ok(stood > 20, `${id}: ${stood}`);
+  }
+  assert.equal(shown, 3);
+});
+test('as long as its steps can be shown one by one the train goes in them, and only what swings is smeared', () => {
+  for (const id of IDS) {
+    const e = loaded(id), { M, S } = e, wheel = M.by.escapewheel; if (S.act) S.act = 0; let shown = 0;
+    for (const speed of [5, 20]) {
+      const pace = speed * M.bph / 3600; e.speed = speed; watch(e, .5); assert.equal(e.rush, pace > 14, `${id}, ${speed}x: ${pace} beats a second`); assert.equal(e.even, pace > 30); if (!e.rush || e.even) continue; shown++;
+      let stands = 0, hops = 0, was = null; const least = [], N = 120; for (let i = 0; i < N; i++) {
+        const l = watch(e, .01)[0], own = e.copy(S), at = `${id}, ${speed}x: `; e.pose(own); for (const p of M.parts) if (!p.swings || p.waits) p.pose(e.seen).forEach((x, k) => near(x, p.pose(own)[k], 1e-9, at + p.id)); /* where they really are */ e.pose(e.seen);
+        assert.ok(l.some(q => q.id === wheel.n) && !l.some(q => q.id === wheel.n && q.veil), at + 'the wheel is seen sharply'); const swing = M.parts.filter(p => p.swings && !p.waits && e.targetAlpha(p) > .5); assert.ok(swing.length && swing.every(p => p.law && p.law.on || M.groups.some(g => g.when(e.seen) && g.parts.includes(p)) || !p.meshes.some(q => q.swift) && !p.dyn.length), at + 'what swings is smeared');
+        const levers = M.groups.filter(g => g.parts.every(p => p.waits)); for (const g of levers) assert.ok(!g.when(e.seen) && g.parts.every(p => l.some(q => q.id === p.n && !q.copies)), at + 'the lever is where it is'); if (id !== 'k1') assert.ok(levers.length, 'there is a lever');
+        const a = wheel.angle(e.seen); if (was !== null) { const d = Math.abs(a - was); if (d < .003) stands++; else hops++; least.push(d); } was = a;
+      }
+      if (id !== 'k1') { assert.ok(stands > N * .3 && hops > N * .15, `${id}, ${speed}x: it stands in ${stands} pictures and goes on in ${hops}`); near(Math.max(...least), TAU / 2 / wheel.law.n, .1, 'half a tooth at a time'); }
+    }
+    assert.equal(shown, { manual: 1, auto: 0, pendulum: 0, alarm: 1, k1: 1 }[id], id);
+  }
+});
+
+test('a device too slow for the steps shows them evenly, and at no pace does the wheel change to and fro', () => {
+  for (const id of ['manual', 'alarm', 'k1']) {
+    const e = loaded(id), { M } = e, wheel = M.by.escapewheel, look = l => l.some(q => q.id === wheel.n && q.veil), pace = 5 * M.bph / 3600; e.speed = 5; const modes = [];
+    for (const share of [.3, .6, .8, .95, 1, 1.05, 1.2, 1.5, 1.05, 1, .95, .8, .5]) { /* pictures come after this share of a beat */ const dt = share / pace; watch(e, 110 * dt, dt); const l = watch(e, 50 * dt, dt).map(look); assert.ok(l.every(x => x === l[0]), `${id}, ${share} of a beat for every picture: ${l.map(Number).join('')}`); assert.equal(l[0], e.even, 'its teeth are seen where they rest, or sharply'); modes.push(+l[0]); }
+    assert.deepEqual(modes, [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0], id + ': once chosen it stays so for a while');
+  }
+});
+
+test('the arms of the escape wheel are smeared over the same time as its teeth', () => {
+  for (const [id, speed] of [['auto', 5], ['pendulum', 20], ['manual', 20], ['alarm', 20]]) {
+    const e = loaded(id), { M, S } = e, p = M.by.escapewheel; if (S.act) S.act = 0; e.speed = speed; const l = watch(e, 1).at(-1).filter(q => q.id === p.n && q.veil); assert.ok(e.even); const arms = l.filter(q => Math.round(q.veil.q[0] * TAU) % p.law.n), teeth = l.filter(q => !arms.includes(q)); assert.ok(arms.length && teeth.length, `${id}: ${l.length} veils`);
+    for (const q of teeth) assert.equal(q.veil.own, true, 'teeth where they rest'); for (const q of arms) { const n = q.veil.q[0] * TAU, way = q.veil.q[2] / n * TAU; assert.ok(way > TAU / p.law.n - 1e-6, `${id}: arms on ${(way / TAU * p.law.n).toFixed(2)} of a tooth`); }
+  }
+});
+
+test('what gets even is drawn once more as an even veil, so that nothing of single arms stays in the picture', () => {
+  for (const id of IDS) {
+    const e = loaded(id), { M, S } = e; if (S.act) S.act = 0; let was = new Map(), evened = 0;
+    for (const speed of [60, 600, 20, 3600, 60, 600]) { e.speed = speed; for (const l of watch(e, 1.2)) { const now = new Map(l.filter(q => q.veil).map(q => [q.key, { turn: q.turn, k: q.veil.q[3], own: q.veil.own, id: q.id }])); for (const [key, a] of now) { const b = was.get(key); if (!b) continue; const at = `${id}, ${speed}x, ${M.parts[a.id - 1].id}: `; if (a.k > 0) assert.ok(a.turn > b.turn, at + 'its arms go on'); else if (b.k > 0 || a.own !== b.own) { evened++; assert.ok(a.turn > b.turn, at + 'drawn evenly for the first time'); } else if (!a.own) assert.equal(a.turn, b.turn, at + 'then it stays'); } was = now; } }
+    assert.ok(evened > 3, `${id}: ${evened}`);
+  }
+});
+
+test('after a step of the escape wheel or its lever the glow is renewed in the same picture, the shade in the next one', () => {
+  for (const id of IDS) {
+    const e = loaded(id), named = e.M.parts.filter(p => p.steps), stand = e.M.parts.filter(p => p.waits && p.swings); assert.ok(named.includes(e.M.by.escapewheel), id); assert.ok(stand.every(p => p.steps), id); assert.ok(!e.M.by.balance || !e.M.by.balance.steps, `${id}: what swings all the time makes no steps`);
+    const marked = speed => { e.speed = speed; e.live = true; let t = 1000, l; for (let i = 0; i < 20; i++) l = e.items(1 / 60, t += 1000 / 60); return l.some(i => i.steps); }; assert.ok(marked(1), `${id}: at its own speed`); assert.ok(!marked(600), `${id}: even teeth make no steps`);
+  }
+  const own = scope.performance, { NX, NY } = X, r = Object.create(X.Renderer.prototype), done = () => {}, cam = { ...CAM, aoRadius: 2 }, v = r.look(cam, 1.6, 1600, 1000), mesh = { count: 3 }, at = (x, steps) => ({ key: mesh, mesh, turn: 0, alpha: 1, hot: 0, mat: {}, moves: true, id: 1, c: [0, 0, 0], lo: [-1, -1, -1], hi: [1, 1, 1], m: M4.pose(x, 0, 30, 0), steps }); let log = '', now = 5000;
+  const still = { v, w: 1600, h: 1000, has: new Set(), known: new Map(), clean: false, far: true, span: new Float32Array(NX * NY * 4).map((_, i) => i % 4 < 2 ? 130 : 0) }; Object.assign(r, { gl: card(), still, flow: 0, gap: 16, hdr: true, w: 1600, h: 1000, size: {}, fbo: {}, tex: {}, top: {}, P: {}, lids: [], rooms: new Map(), occlusion: (s, v, w, h, base, move, o) => { if (o) log += 'shade '; }, glow: (s, w, h, base, move, box) => { if (box) log += 'glow '; } }); for (const k of ['answers', 'postInit', 'ask', 'spans', 'surface', 'shine', 'shadow', 'samples', 'sharp', 'fresh', 'clip', 'shapes', 'shade', 'part', 'decals', 'stamp', 'each', 'take', 'veil', 'full', 'dim', 'outline', 'join', 'bind', 'target']) r[k] = done;
+  try {
+    scope.performance = { now: () => now }; let x = 0; const look = { bg0: [0, 0, 0], bg1: [0, 0, 0] }, move = (by, steps, shaded, glowed) => { now += 1000 / 60; still.shaded = now - shaded; still.glowed = now - glowed; log = ''; x += by; r.added([at(x, steps)], [at(x, steps)], cam, look); return log.trim(); }; move(.5, true, 1e6, 1e6); move(.5, true, 1e6, 1e6);
+    assert.equal(move(.5, true, 17, 17), 'glow', 'a step: at once, however short ago the last time was'); assert.equal(move(.0005, true, 50, 17), 'shade', 'one picture later'); assert.equal(move(.5, true, 50, 50), 'glow', 'the shade waits for the next picture'); assert.equal(move(.5, true, 90, 17).split(' ').sort().join(' '), 'glow shade', 'but not for long, and never instead of the glow');
+    assert.equal(move(.5, false, 17, 17), '', 'what goes on evenly waits for its turn'); assert.equal(move(.5, false, 50, 50), 'shade'); assert.equal(move(.5, false, 17, 50), 'glow'); assert.equal(move(.0005, true, 17, 17), '', 'too small for a step');
+  } finally { scope.performance = own; }
+});
+test('ambient occlusion and glow follow every step while steps come quickly', () => {
+  const e = Object.assign(page('manual'), { items(dt) { this.glance(dt); return []; } }); let now = 1000; for (const [speed, hurry] of [[1, false], [5, true], [60, false], [5, true]]) { e.speed = speed; for (let i = 0; i < 30; i++) e.frame(now += 1000 / 60); assert.equal(e.R.hurry, hurry, `${speed}x`); }
+  const own = scope.performance, { NX, NY } = X, r = Object.create(X.Renderer.prototype), done = () => {}, cam = { ...CAM, aoRadius: 2 }, v = r.look(cam, 1.6, 1600, 1000), mesh = { count: 3 }, at = x => ({ key: mesh, mesh, turn: 0, alpha: 1, hot: 0, mat: {}, moves: true, id: 1, c: [0, 0, 0], lo: [-1, -1, -1], hi: [1, 1, 1], m: M4.pose(x, 0, 30, 0) }); let renewed = 0;
+  const still = { v, w: 1600, h: 1000, has: new Set(), known: new Map(), clean: false, far: true, span: new Float32Array(NX * NY * 4).map((_, i) => i % 4 < 2 ? 130 : 0) }; Object.assign(r, { gl: card(), still, flow: 0, gap: 16, hdr: true, w: 1600, h: 1000, size: {}, fbo: {}, tex: {}, top: {}, P: {}, lids: [], rooms: new Map(), occlusion: (s, v, w, h, base, move, o) => { if (o) renewed++; } }); for (const k of ['answers', 'postInit', 'ask', 'spans', 'surface', 'glow', 'shine', 'shadow', 'samples', 'sharp', 'fresh', 'clip', 'shapes', 'shade', 'part', 'decals', 'stamp', 'each', 'take', 'veil', 'full', 'dim', 'outline', 'join', 'bind', 'target']) r[k] = done;
+  try { scope.performance = { now: () => 5000 }; let x = 0; const look = { bg0: [0, 0, 0], bg1: [0, 0, 0] }, due = (hurry, ago) => { r.hurry = hurry; still.shaded = 5000 - ago; still.glowed = 1e6; renewed = 0; x += .5; r.added([at(x)], [at(x)], cam, look); return renewed > 0; }; due(false, 1e6); assert.equal(due(false, 33), false); assert.equal(due(false, 50), true); assert.equal(due(true, 33), true, 'two pictures later'); assert.equal(due(true, 17), false); } finally { scope.performance = own; }
 });
 
 /* ---- the clock is the same at every speed ---- */
@@ -1380,7 +1513,7 @@ test('the soft shadow is renewed also where a part has been since the last time'
 
 test('no function of a class is replaced by another one of the same name', () => {
   const text = require('node:fs').readFileSync(FILE, 'utf8'), classes = [...text.matchAll(/^class (\w+)[^\n]*\{\n([\s\S]*?)^\}/gm)]; assert.ok(classes.length >= 3, 'classes were found');
-  for (const [, name, body] of classes) { const names = [...body.matchAll(/^  (?:static |async )?(?:get |set )?\*?(\w+)\([^\n]*\{/gm)].map(m => m[1]).filter(n => !['if', 'for', 'while', 'switch'].includes(n)); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], name); }
+  for (const [, name, body] of classes) { const names = [...body.matchAll(/^  (?:static |async )?(?:get |set )?\*?(\w+)\([^\n]*\{/gm)].map(m => m[1]).filter(n => !['if', 'for', 'while', 'switch'].includes(n)); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], name); const set = new Set([...body.matchAll(/\bthis\.(\w+) (?:=|\?\?=|\|\|=|\+=|-=) /g)].map(m => m[1])); assert.deepEqual([...set].filter(n => names.includes(n)), [], `${name}: no value takes the place of a function`); }
   assert.ok(classes.find(c => c[1] === 'Renderer')[2].includes('  full(prog'), 'the renderer was examined');
 });
 
