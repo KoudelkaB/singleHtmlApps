@@ -675,6 +675,31 @@ for (const id of IDS) test(id + ': nothing gets lost at the ends of the winding 
   S.lift = S.alift = 0; assert.deepEqual([...bad], []);
 });
 
+test('k1: both ends of the fast arbors run in pierced stones, touch their end stones and nothing else', () => {
+  const e = clock('k1'), { M, S } = e; e.pose(); const { S0, Q, T, L, Y } = M.anchors, ze = M.anchors.escape[2], along = Math.atan2(S0[1] - Q[1], S0[0] - Q[0]), u = [Math.cos(along), Math.sin(along), 0];
+  const mesh = (id, only) => { const p = M.by[id], m = p.pose(S), o = []; for (const [mat, g] of p.geos) if (!only || mat === only || only === 'clear' && mat.fin === 15) for (let i = 0; i < g.i.length; i += 3) o.push([0, 1, 2].map(j => M4.apply(m, [0, 1, 2].map(c => g.v[8 * g.i[i + j] + c])))); return o; };
+  /* for every arbor: its axis, and the parts that hold its lower and its upper end */
+  const Z = [0, 0, 1], list = [['third', [...T, 0], Z, 'stones1', 'stones3', 'stones1', 'jewel3'], ['contrate', [...Q, 0], Z, 'stones4', 'stones5'], ['lock', [...L, 0], Z, 'stones1', 'stones2'], ['fly', [...Y, 0], Z, 'stones1', 'stones2'], ['balance', [...S0, 0], Z, 'stones7', 'stones6', 'stones7', 'endstone'], ['escapewheel', [Q[0], Q[1], ze], u, 'stones7', 'stones7']];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], ruby = X.MAT.ruby, diamond = 'clear';
+  for (const [id, o, d, low, high, lowEnd = low, highEnd = high] of list) {
+    const place = p => { const q = p.map((x, c) => x - o[c]), h = dot(q, d); return [h, Math.hypot(...q.map((x, c) => x - h * d[c]))]; }, near = (n, m, r) => mesh(n, m).flat().map(place).filter(q => q[1] < r);
+    const arbor = near(id, null, .7), ends = [Math.min(...arbor.map(q => q[0])), Math.max(...arbor.map(q => q[0]))];
+    for (const s of [0, 1]) {
+      const end = ends[s], hole = near([low, high][s], ruby, 1.1).filter(q => Math.abs(q[0] - end) < 1); assert.ok(hole.length > 50, `${id}: no pierced stone at end ${s}`);
+      const free = Math.min(...hole.map(q => q[1])), pivot = Math.max(...arbor.filter(q => Math.abs(q[0] - end) < .3).map(q => q[1])); assert.ok(pivot < free && free - pivot < .06, `${id} ${s}: pivot ${pivot} in a hole of ${free}`);
+      const cap = near([lowEnd, highEnd][s], diamond, 1.2).filter(q => Math.abs(q[0] - end) < 1.2).map(q => (q[0] - end) * (s ? 1 : -1)); assert.ok(cap.length && Math.min(...cap) >= -1e-6 && Math.min(...cap) < .07, `${id} ${s}: end stone ${Math.min(...cap)}`);
+    }
+  }
+  /* what is drawn into the clear end stones is what really lies under them: the end of the pivot and the pierced stone */
+  let clear = 0; for (const p of M.parts) for (const [mat, g] of p.geos) if (mat.fin === 15) { clear++; const [x, y, z, w] = mat.fp, r = Math.max(...Array.from({ length: g.v.length / 8 }, (_, i) => Math.hypot(g.v[8 * i + 6], g.v[8 * i + 7]))); near(Math.hypot(x, y, z), 1, 1e-6, 'axis'); near(r, 1, .01, 'places are told in radii of the stone'); assert.ok(w % 1 > .1 && w % 1 < .95 && Math.floor(w / 1000) / 50 > w % 1 && w % 1000 > 30, `${p.id}: ${w}`); } assert.equal(clear, 12, 'one for each end of six arbors');
+  /* edges of the stones and their steel pieces against the faces of everything but the plates that carry them */
+  const own = ['pillarplate', 'topplate', 'thirdbridge', 'contratecock', 'fourthcock', 'cock', 'potence', 'counterpotence', 'endstone', 'jewel3'], sub = (a, b) => a.map((x, c) => x - b[c]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], hits = new Set(), box = t => [0, 1, 2].map(c => [Math.min(...t.map(p => p[c])), Math.max(...t.map(p => p[c]))]), meet = (a, b) => a.every((r, c) => r[0] < b[c][1] && b[c][0] < r[1]);
+  const cuts = (p, q, [a, b, c]) => { const v = sub(q, p), e1 = sub(b, a), e2 = sub(c, a), h = cross(v, e2), det = dot(e1, h); if (Math.abs(det) < 1e-12) return false; const s = sub(p, a), x = dot(s, h) / det, k = cross(s, e1), y = dot(v, k) / det, t = dot(e2, k) / det; return x > 0 && y > 0 && x + y < 1 && t > 0 && t < 1; };
+  const stones = M.parts.filter(p => /^stones/.test(p.id)); assert.equal(stones.length, 7); const all = stones.flatMap(p => mesh(p.id).map(t => [t, box(t)])), groups = stones.map(p => mesh(p.id).map(t => [t, box(t)]));
+  for (const osc of [0, .5, 1.5, 20.3]) { S.osc = osc; e.pose(); for (const p of M.parts) { if (own.includes(p.id) || stones.includes(p) || p.kind === 'case') continue; const other = mesh(p.id).map(t => [t, box(t)]); groups.forEach((g, i) => { const whole = box(g.flatMap(x => x[0])), l = other.filter(x => meet(x[1], whole)); for (const [t, b] of l) for (const [r, k] of g) if (meet(b, k) && [0, 1, 2].some(j => cuts(r[j], r[(j + 1) % 3], t) || cuts(t[j], t[(j + 1) % 3], r))) { hits.add(stones[i].id + ' and ' + p.id); return; } }); } }
+  assert.deepEqual([...hits], []);
+});
+
 /* Two surfaces that look different and lie in the same plane flicker, because now the one and now the other is in front. Returns the names of all such pairs. */
 function flickering(e, apart = .012, least = .02) {
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], T = [], cells = new Map(), done = new Set(), found = new Map();
