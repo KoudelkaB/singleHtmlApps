@@ -11,7 +11,7 @@ const pen = new Proxy({}, { get: (t, k) => /^create.*Gradient$/.test(String(k)) 
 const scope = vm.createContext({ console, performance, document: { createElement: () => ({ getContext: () => pen }) }, window: {} });
 const source = scripts(FILE).join('\n').replace(/\nboot\(\);\s*$/, '\n');
 /* wrapped in a function: global look-ups in a vm context are slow */
-vm.runInContext('(() => {' + source + `;globalThis.X = { slidingBridle, axes, DUSK, FS_OUT, FS_LAY, FINEST, FS_RING, VS_RING, FS_BAKE, FS_BLOOM, FS_SPAN, FS_HOLD, VS_TRAIL, FS_TRAIL, tabled, WIDE, TIMES, slabs, gaps, parted, joined, bared, filled, without, ring, veil, meet, ready: a => { ui.ready = a; }, MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, swingOf, oscToPhase, SPEEDS, nearSpeed, Pace, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, FS_FLAT, mark, pieces, crop, flowId, tune, readHash, hidePart, select, hasHidden, showAll, due, beatClock, swift, spun, spunTeeth, stays, spread, radical, gist, input, FS_MAIN, FS_HIDE, MAT, FIN, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
+vm.runInContext('(() => {' + source + `;globalThis.X = { slidingBridle, axes, DUSK, FS_OUT, FS_LAY, FINEST, FS_RING, VS_RING, FS_BAKE, FS_BLOOM, FS_SPAN, FS_HOLD, VS_TRAIL, FS_TRAIL, tabled, WIDE, TIMES, slabs, gaps, parted, joined, bared, filled, without, ring, veil, meet, ready: a => { ui.ready = a; }, MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, swingOf, oscToPhase, SPEEDS, nearSpeed, Pace, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, FS_FLAT, mark, pieces, crop, flowId, tune, controllers, actualLevel, readHash, hidePart, select, hasHidden, showAll, due, beatClock, swift, spun, spunTeeth, stays, spread, radical, gist, input, FS_MAIN, FS_HIDE, MAT, FIN, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
 const { X } = scope, { M4, TAU } = X, IDS = Object.keys(X.MODELS);
 const surface = { texture: () => null, upload: () => ({}), refill() {} };
 const built = {};
@@ -24,6 +24,72 @@ function clock(id) {
 }
 const run = (e, seconds, dt = 1 / 60) => { for (let t = 0; t < seconds; t += dt) e.simulate(dt); };
 const near = (a, b, tolerance, message) => assert.ok(Math.abs(a - b) <= tolerance, `${message}: ${a} is not ${b} ± ${tolerance}`);
+
+for (const id of IDS) test(id + ': the digital time follows the oscillator every second, including across noon', () => {
+  const e = clock(id), { M, S } = e;
+  S.tod0 = 43195.25;
+  for (let second = 1; second <= 20; second++) {
+    for (let i = 0; i < 50; i++) e.simulate(.02);
+    assert.equal(Math.floor(e.shown()), (43195 + second) % 43200);
+  }
+  const now = e.shown();
+  e.paused = true; run(e, 2);
+  assert.equal(e.shown(), now);
+  S.set += TAU / 60;
+  near(e.shown(), now + 60, 1e-8, 'setting the minute hand');
+  e.seekBeat(S.osc + M.bph / 3600);
+  near(e.shown(), now + 61, 1e-8, 'seeking forward by one second');
+  e.paused = false; S.hold = true; run(e, 2);
+  near(e.shown(), now + 61, 1e-8, 'the movement is stopped');
+});
+
+for (const id of ['manual', 'auto']) test(id + ': the pivots span the bores of the hole jewels with running clearance', () => {
+  const e = clock(id), { M, S } = e;
+  e.pose();
+  for (const [part, radius, bridge] of [
+    ['third', .14, 'jewels3'], ['fourth', .14, id === 'manual' ? 'jewels3' : 'jewels2'],
+    ['escapewheel', .1, 'jewels3'], ['pallet', .09, 'jewels4'], ['balance', .09, 'shock'],
+    ...(id === 'manual' ? [['center', .34, 'jewels2']] : [])
+  ]) {
+    const axis = M.by[part].pose(S);
+    function profile(name, material) {
+      const p = M.by[name], m = p.pose ? p.pose(S) : p.home, list = [];
+      for (const [mat, { v }] of p.geos) if (mat === material) {
+        for (let i = 0; i < v.length; i += 8) {
+          const [x, y, z] = M4.apply(m, [v[i], v[i + 1], v[i + 2]]);
+          const r = Math.hypot(x - axis[12], y - axis[13]);
+          if (r > .001 && r < .4) list.push([r, z]);
+        }
+      }
+      return list;
+    }
+    const heights = (list, bore) => list.filter(([r]) => Math.abs(r - bore) < 1e-5).map(([, z]) => z);
+    const pin = heights(profile(part, X.MAT.steelPol), radius);
+    const through = part === 'center' || part === 'fourth' && id === 'auto';
+    for (const holder of through ? [bridge] : ['jewels1', bridge]) {
+      const ruby = profile(holder, X.MAT.ruby), bore = Math.min(...ruby.map(([r]) => r));
+      const wall = heights(ruby, bore), msg = part + ' at ' + holder;
+      assert.ok(bore > radius && bore < radius + .02, msg + ' clearance');
+      assert.ok(Math.min(...pin) <= Math.min(...wall) && Math.max(...pin) >= Math.max(...wall), msg + ' engagement');
+      if (holder === 'jewels1') assert.ok(Math.min(...wall) > -1, msg + ' no second bearing on the dial side');
+    }
+    if (part === 'fourth') assert.ok(Math.min(...pin) < -3.7, 'the pivot continues to the seconds hand');
+  }
+});
+
+test('display preferences select valid rendering levels even at very low frame rates', () => {
+  for (const mode of ['auto', 'smooth', 'detail']) {
+    const { pace, flow } = X.controllers(mode, 'manual');
+    for (const [p, levels, start] of [[pace, X.LEVELS, 3], [flow, X.FLOWS, X.SHARP]]) {
+      assert.equal(X.actualLevel(p), mode === 'smooth' ? start : 0);
+      if (mode === 'detail') continue;
+      for (let i = 0; i < 150; i++) p.feed(600 * p.costs[p.level]);
+      assert.equal(X.actualLevel(p), levels.length - 1);
+      for (let i = 0; i < 3000; i++) p.feed(10, .1);
+      assert.equal(X.actualLevel(p), mode === 'smooth' ? start : 0);
+    }
+  }
+});
 
 function edgeDistance(p, a, b) { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(p[0] - a[0] - x * t, p[1] - a[1] - y * t); }
 function gap(A, B) { if (X.convexHit(A, B)) return -1; let m = Infinity; for (const [P, Q] of [[A, B], [B, A]]) for (const p of P) for (let i = 0; i < Q.length; i++) m = Math.min(m, edgeDistance(p, Q[i], Q[(i + 1) % Q.length])); return m; }
@@ -110,6 +176,19 @@ function inMetal({ v, i }, p, from = 0, to = i.length, d = [.267, .535, .802]) {
   return n > 0;
 }
 const holds = (part, S, point) => { const p = M4.apply(M4.inv(part.pose ? part.pose(S) : part.home), point); return [...part.geos].some(([, g]) => inMetal(g, p)); };
+test('auto: the seconds arbor has a clear path through the centre wheel and the hands', () => {
+  const e = clock('auto'), { M, S } = e;
+  e.pose();
+  for (const z of [-4.78, -4.54, -4, -3.2, -2.15, -.4, .45, 1.8, 2.6, 2.85, 3.04]) {
+    const r = z < -3.6 ? .14 : .3;
+    for (let i = 0; i < 8; i++) {
+      const point = [r * Math.cos(i * TAU / 8), r * Math.sin(i * TAU / 8), z];
+      assert.ok(holds(M.by.fourth, S, [0, 0, z]), 'shaft at ' + z);
+      for (const key of ['center', 'cannon', 'hourwheel', 'hourhand', 'minutehand'])
+        assert.ok(!holds(M.by[key], S, point), key + ' cuts into the shaft at ' + z);
+    }
+  }
+});
 /* middle line of a spring from its outer end to the inner one, as the part itself or as another one sees it */
 function line(part, S, by) { const d = part.dyn[0], m = part.pose ? part.pose(S) : part.home, t = by ? M4.mul(M4.inv(by.pose(S)), m) : m, l = []; d.fill(S, d); for (let k = 0; k < d.pts.length; k += 3) l.push(M4.apply(t, [d.pts[k], d.pts[k + 1], d.pts[k + 2]])); return l; }
 const span = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), bent = (a, b, c) => Math.abs(Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])));
@@ -1621,6 +1700,22 @@ test('what lies outside the view is not drawn', () => {
   const middle = box(0, 0, 0), a = r.extent(middle, v.VP); near(a[0] + a[2], 1, 1e-6, 'centre'); near(a[1] + a[3], 1, 1e-6, 'centre'); near(middle.d0, 99, 1e-6, 'nearest point'); near(middle.d1, 101, 1e-6, 'farthest point');
   for (const [x, y, z] of [[60, 0, 0], [-60, 0, 0], [0, 40, 0], [0, -40, 0], [0, 0, 150]]) assert.equal(r.extent(box(x, y, z), v.VP), null, [x, y, z] + ' is outside'); assert.ok(r.extent(box(33, 0, 0, 5), v.VP), 'a part cut by the edge is drawn'); assert.deepEqual([...r.extent(box(0, 0, 95, 20), v.VP)], [0, 0, 1, 1], 'a part around the eye may be anywhere');
   const near1 = box(0, 0, 20), l = r.sorted([middle, near1, box(90, 0, 0), { ...box(1, 1, 1), alpha: .3 }], v); assert.deepEqual([l.solid.length, l.thin.length], [2, 1]); assert.equal(l.solid[0], near1, 'the nearest part comes first');
+});
+
+test('a settled view reads its tiles once and a change of view discards the old storage', () => {
+  const calls = [], r = Object.create(X.Renderer.prototype);
+  let ready = false;
+  const gl = card({
+    createBuffer: () => ({}), bufferData: (_, bytes) => { assert.equal(bytes, X.NX * X.NY * 16); calls.push('allocate'); },
+    readPixels: () => calls.push('send'), fenceSync: () => ({}), getSyncParameter: () => Number(ready),
+    getBufferSubData: () => calls.push('receive'), deleteBuffer: () => calls.push('release')
+  });
+  Object.assign(r, { gl, float: true, still: {}, tex: { sz: {} }, size: { span: true }, fbo: {}, P: {}, full() {} });
+  const draw = () => r.spans({}, 800, 600);
+  draw(); draw(); ready = true; draw(); draw();
+  assert.deepEqual(calls, ['allocate', 'send', 'receive']);
+  calls.length = 0; ready = false; r.still = {}; draw(); r.still = {}; draw(); ready = true; draw();
+  assert.deepEqual(calls, ['allocate', 'send', 'release', 'allocate', 'send', 'receive']);
 });
 
 /* ---- the pointer ---- */

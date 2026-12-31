@@ -161,6 +161,74 @@ summary{cursor:pointer;color:var(--ink);font-size:14px}
 }
 @media (max-width:820px) and (max-height:680px){#hint{display:none}}
 @media (max-width:370px){#read{gap:1px 8px;padding:4px 6px}#read div{font-size:12px}#read div:nth-child(3){display:none}}
+/* Display preferences and the compact performance readout */
+#display{position:fixed;inset:0;margin:auto;padding:0;width:min(410px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;border:1px solid #43505c;border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 20px 70px #0009;z-index:20}
+#display::backdrop{background:#04080db0}
+#display .head{position:sticky;top:0;background:var(--panel);display:flex;align-items:center;justify-content:space-between;padding:15px 16px 10px 22px;z-index:1}
+#display h2{margin:0;font:600 24px var(--serif)}
+#display section{padding:16px 22px;border-top:1px solid var(--line)}
+#display h3{margin:0 0 10px;font-size:1em;font-weight:600}
+#display .note{font-size:.9em;line-height:1.45;color:var(--dim);margin:9px 0}
+#display .choices{display:flex;padding:3px;gap:3px;background:var(--bg);border-radius:10px}
+#display .choices button{flex:1;padding:8px 2px;font:inherit;font-size:.94em;border-radius:7px;line-height:1.35}
+#display button:hover{background:#2b3540}
+#display button[aria-pressed=true],#display .main{background:var(--brass);font-weight:600;color:#161c23}
+#display .main:hover{background:#efc677}
+#display .action{width:100%;display:flex;gap:10px;padding:10px 12px;border-radius:9px;justify-content:center;height:auto;font-size:1em;background:var(--raise)}
+#display .action.main{background:var(--brass)}
+#display .sw{font-size:1em;margin-top:12px}
+#display .sw[aria-checked=true] i{background:var(--brass)}
+#read #stats{display:flex;gap:6px;color:#ffda8b;font-size:13px;font-weight:500;align-items:center;white-space:nowrap}
+#read:has(#stats)~#legend{top:82px}
+@media (max-width:580px){#bTV{display:none}.tools{gap:0}header .icon{min-width:34px;padding:0 7px}}
+@media (max-width:370px){h1{font-size:15px}header{padding-left:8px}#read #stats{font-size:11.5px}}
+/* A remote can operate the TV strip without a pointer. */
+#tvBar,#presenter{grid-area:tv;display:flex;align-items:center;gap:8px;padding:10px max(16px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--panel);border-top:1px solid var(--line)}
+#tvBar .icon,#presenter .icon{font-size:inherit;min-height:44px;background:var(--raise);padding:0 14px}
+#tvBar .icon[aria-pressed=true],#presenter #showPause{background:var(--brass);color:var(--bg)}
+#tvBar .icon:hover,#presenter .icon:hover{box-shadow:inset 0 0 0 2px var(--brass)}
+#tvHint{color:var(--dim);flex:1;font-size:.88em}
+#app.tv{font-size:clamp(17px,1.45vw,32px);grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);grid-template-areas:"head" "stage" "tv"}
+#app.tv header{height:auto;min-height:3.5em}
+#app.tv #bar,#app.tv:not(.withPanel) #panel,#app.tv #hint{display:none}
+#app.tv.withPanel:not(.showing){grid-template-columns:minmax(0,1fr) clamp(390px,35vw,800px);grid-template-areas:"head head" "stage panel" "tv tv"}
+#app.tv :focus-visible,#app.tv #tvBar button:focus,#app.tv #display button:focus{outline:3px solid var(--blue);outline-offset:1px}
+#app.tv #gl:focus{outline:none}
+#app.tv h1{font-size:1.27em}
+#app.tv :is(#models button,#tabs button,.btn,.sw,.icon,#read div,#body .text,#body .sub,#body .top,.list button,#body label,#body h3){font-size:1em}
+#app.tv :is(#read span,#body .note,#legend,.layer,#labels button){font-size:.87em}
+#app.tv #labels button{height:auto;line-height:1.45;padding:1px 10px;border-radius:1em}
+#app.tv :is(#card,#display){width:min(25em,calc(100% - 24px))}
+#app.tv :is(#card p,#card .group,#body .ctl,#body output,#body .seg button){font-size:.95em}
+#app.tv :is(#body h2,#card h3,#display h2){font-size:1.5em}
+#app.tv .icon svg{width:1.2em;height:1.2em}
+#app.tv :is(.icon,.btn,#models button){min-height:2.4em}
+#app.showing{grid-template:minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"stage" "tv"}
+#app.showing :is(header,#panel,#bar,#hint,#tvBar,#labels,#card,#tip){display:none}
+#app.showing #gl{outline:none;cursor:default;pointer-events:none}
+#presenter{font-size:clamp(16px,1.4vw,32px);position:relative}
+#presenter .icon:not(#showStop) .txt{display:none}
+#presenter .caption{flex:1;min-width:0;padding:0 .4em}
+#presenter strong,#presenter small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#presenter strong{font:600 1.2em/1.3 var(--serif)}
+#presenter small{color:var(--dim)}
+#presenter .progress{height:3px;background:var(--brass);position:absolute;inset:0 0 auto;transform-origin:left}
+@media(max-width:1110px){
+ #tvBar .icon,#presenter .icon{padding:0 10px}
+ #tvBar .icon .txt{display:none}
+}
+@media(max-width:820px){
+ #app.tv.withPanel:not(.showing){grid-template: auto minmax(0,46fr) minmax(0,54fr) auto / minmax(0,1fr);grid-template-areas:"head" "stage" "panel" "tv"}
+ #app.tv h1{font-size:1.05em}
+ #tvBar,#presenter{padding:7px;gap:5px}
+ #presenter .icon .txt{display:none}
+}
+@media(max-width:565px){
+ #tvBar{flex-wrap:wrap;justify-content:center}#tvHint{flex:0 0 100%;text-align:center;font-size:.8em}
+ #app.tv header{flex-wrap:wrap}#app.tv h1{font-size:.9em}
+ #app.tv #read div{font-size:.82em}
+ #presenter .icon{min-width:34px;padding:0 6px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -170,6 +238,8 @@ summary{cursor:pointer;color:var(--ink);font-size:14px}
     <h1 id="title">Jak fungují hodiny</h1>
     <nav id="models" aria-label="Typ hodin"></nav>
     <div class="tools">
+      <button class="icon" id="bTV" disabled></button>
+      <button class="icon" id="bDisplay" aria-haspopup="dialog" aria-controls="display" disabled></button>
       <button class="icon" id="bSound" aria-pressed="false"></button>
       <button class="icon" id="bLang"></button>
     </div>
@@ -190,6 +260,9 @@ summary{cursor:pointer;color:var(--ink);font-size:14px}
     <div id="body" role="tabpanel" tabindex="-1"></div>
     <div id="nav"></div>
   </aside>
+  <div id="tvBar" hidden></div>
+  <div id="presenter" hidden></div>
+  <dialog id="display" aria-labelledby="displayTitle"></dialog>
 </div>
 <script>
 'use strict';
@@ -2056,8 +2129,13 @@ class Renderer {
     const q = s.spanning;
     if (!q) {
       if (!this.size.span) { this.size.span = true; this.target('span', NX, NY, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST); }
-      if (!this.spanB) { this.spanB = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.spanB); gl.bufferData(gl.PIXEL_PACK_BUFFER, NX * NY * 16, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); }
-      gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); this.full(this.P.span, this.fbo.span, NX, NY, u => { ['uD', 'uC', 'uKy'].forEach((k, i) => gl.uniform1i(u[k], i)); this.bind(0, this.tex.SZ); this.bind(1, this.tex.S); this.bind(2, this.tex.SKey); gl.uniform2f(u.uZ, v.P[10], v.P[14]); gl.uniform2i(u.uN, NX, NY); }); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.spanB); gl.readPixels(0, 0, NX, NY, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.spanSync = s.spanning = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); return; }
+      this.spanB ||= gl.createBuffer();
+      gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); this.full(this.P.span, this.fbo.span, NX, NY, u => { ['uD', 'uC', 'uKy'].forEach((k, i) => gl.uniform1i(u[k], i)); this.bind(0, this.tex.SZ); this.bind(1, this.tex.S); this.bind(2, this.tex.SKey); gl.uniform2f(u.uZ, v.P[10], v.P[14]); gl.uniform2i(u.uN, NX, NY); });
+      /* One readback per settled view. Discard its old storage before the next write so
+         the driver can release its copy even when views change in quick succession. */
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.spanB);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, NX * NY * 16, gl.STREAM_READ);
+      gl.readPixels(0, 0, NX, NY, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.spanSync = s.spanning = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); return; }
     if (gl.getSyncParameter(q, gl.SYNC_STATUS) !== gl.SIGNALED) return; gl.deleteSync(q); this.spanSync = s.spanning = null; s.span = new Float32Array(NX * NY * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.spanB); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, s.span); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   }
   answers() {
@@ -2288,14 +2366,17 @@ function lugGeo(r0, r1, zb, st) {
     facet(g, [P(r0, a), P(r1, a), P(r1, b), P(r0, b)], [-Math.sin(m) * k / l, Math.cos(m) * k / l, -1 / l]); facet(g, [P(r1, a), P(r1, b), P(r1, b, zb), P(r1, a, zb)], [Math.cos(m), Math.sin(m), 0]); facet(g, [P(r0, a), P(r0, b), P(r0, b, zb), P(r0, a, zb)], [-Math.cos(m), -Math.sin(m), 0]); }
   return g;
 }
-const pinionGeo = (z, m, z0, z1, b = 0.03) => extrude([gearOutline(z, m, { pinion: true })], z0, z1, Math.min(b, m * 0.2));
-function wheelGeo(outline, o) { return extrude([outline, ...spokeWindows(o.arms ?? 5, o.hub, o.rim, o.arm, o.arm2 ?? o.arm * 0.8, o.fil ?? 0.12)], o.z0, o.z1, o.bevel ?? 0.03); }
+const boreLoop = r => r ? [circlePts(r, 28)] : [];
+const pinionGeo = (z, m, z0, z1, b = 0.03, bore = 0) => extrude([gearOutline(z, m, { pinion: true }), ...boreLoop(bore)], z0, z1, Math.min(b, m * 0.2));
+function wheelGeo(outline, o) { return extrude([outline, ...spokeWindows(o.arms ?? 5, o.hub, o.rim, o.arm, o.arm2 ?? o.arm * 0.8, o.fil ?? 0.12), ...boreLoop(o.bore)], o.z0, o.z1, o.bevel ?? 0.03); }
 /* Arbor with slimmer pivots at both ends. */
 function arborGeo(r, z0, z1, rp = r * 0.4, lp = 0.35, l0 = lp) { return lathe([[0, z0 - l0], [rp * 0.8, z0 - l0], [rp, z0 - l0 + rp * 0.2], [rp, z0], [r * 0.8, z0], [r, z0 + r * 0.2], [r, z1 - r * 0.2], [r * 0.8, z1], [rp, z1], [rp, z1 + lp - rp * 0.2], [rp * 0.8, z1 + lp], [0, z1 + lp]], 22, 0.7); }
 const FLIP = z => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 2 * z, 1]; /* mirror in the plane z */
 /* Jewel bearing with an oil sink, optionally in a gold chaton; dir=-1 shows it towards the dial. */
 function jewelAt(P, x, y, z, r, o = {}) {
-  const t = o.t ?? r * 0.8, h = o.hole ?? r * 0.2, g = lathe([[h, z - t], [r, z - t], [r, z - r * 0.06], [r * 0.94, z], [r * 0.66, z], [r * 0.42, z - r * 0.14], [h * 1.3, z - r * 0.24], [h, z - r * 0.3], [h, z - t]], 32, 0.5), f = o.dir === -1 ? FLIP(z) : null, m = M4.tr(x, y, 0);
+  const t = o.t ?? r * 0.8, h = o.hole ?? r * 0.2;
+  /* Keep the oil sink outside the bore, including on the wide centre pivot. */
+  const g = lathe([[h, z - t], [r, z - t], [r, z - r * 0.06], [r * 0.94, z], [lerp(h, r, .6), z], [lerp(h, r, .31), z - r * 0.14], [lerp(h, r, .08), z - r * 0.24], [h, z - r * 0.3], [h, z - t]], 32, 0.5), f = o.dir === -1 ? FLIP(z) : null, m = M4.tr(x, y, 0);
   P.add(o.mat || MAT.ruby, g, f ? M4.mul(m, f) : m); if (o.chaton) P.add(MAT.gold, tubeRing(r, r * 1.24, z - t, z + r * 0.05, 32, r * 0.05), f ? M4.mul(m, f) : m);
   if (o.cap) P.add(o.mat || MAT.ruby, lathe([[0, z - 0.01], [r * 0.93, z - 0.01], [r * 0.93, z + r * 0.16], [r * 0.6, z + r * 0.34], [0, z + r * 0.40]], 28, 0.9), f ? M4.mul(m, f) : m);
 }
@@ -2421,9 +2502,28 @@ function clickSpring(P, c, o) {
 function springHubGeo(o, strip, end, sense, z0, z1, h0, h1) { const q = springHub(o, strip, end, sense); return extrude([q.hub], z0, z1, .02 * o.ra).add(extrude([q.hook], h0, h1, .06 * strip)); }
 /* Watch hands: outline along +y. */
 const handGeo = {
-  leaf: (L, w, t, hub) => extrude([contour(SD.union(SD.circle([0, 0], hub), SD.inter(SD.circle([-(L * L * .16 / w) + w / 2, L * .55], L * L * .16 / w), SD.circle([(L * L * .16 / w) - w / 2, L * .55], L * L * .16 / w)), SD.capsule([0, -hub * 1.2], [0, L * .5], w * .22, w * .2), SD.capsule([0, L * .5], [0, L], w * .16, w * .03)), [-hub * 2, -hub * 4, hub * 2, L * 1.05], w * .06)[0], circlePts(hub * .45, 24)], 0, t, t * .4),
+  leaf: (L, w, t, hub, bore = hub * .45) => extrude([contour(SD.union(SD.circle([0, 0], hub), SD.inter(SD.circle([-(L * L * .16 / w) + w / 2, L * .55], L * L * .16 / w), SD.circle([(L * L * .16 / w) - w / 2, L * .55], L * L * .16 / w)), SD.capsule([0, -hub * 1.2], [0, L * .5], w * .22, w * .2), SD.capsule([0, L * .5], [0, L], w * .16, w * .03)), [-hub * 2, -hub * 4, hub * 2, L * 1.05], w * .06)[0], circlePts(bore, 28)], 0, t, t * .4),
   baton: (L, w, t, hub, tail) => extrude([contour(SD.union(SD.circle([0, 0], hub), SD.box([0, (L - tail) / 2], w, L + tail, 0, w * .2)), [-hub * 2, -tail * 1.3 - hub, hub * 2, L * 1.05], w * .1)[0], circlePts(hub * .4, 20)], 0, t, t * .35),
-  dauphine: (L, w, t, hub, tail) => { const g = new Geo(), q = [[0, L], [w / 2, L * .16], [0, -tail], [-w / 2, L * .16]]; for (const [z, s] of [[0, -1], [t, 1]]) for (let i = 0; i < 4; i++) { const p = [q[i], q[(i + 1) % 4]], [a, b] = s > 0 ? [p[1], p[0]] : p, nn = V3.norm([i < 2 ? .32 : -.32, 0, s]); g.tri(g.vert(a[0], a[1], z, ...nn), g.vert(b[0], b[1], z, ...nn), g.vert(0, 0, z + s * t * .5, ...nn)); } for (let i = 0; i < 4; i++) { const b = q[i], a = q[(i + 1) % 4], l = dist2(a, b), n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l, 0]; g.quad(g.vert(a[0], a[1], 0, ...n), g.vert(b[0], b[1], 0, ...n), g.vert(b[0], b[1], t, ...n), g.vert(a[0], a[1], t, ...n)); } return g.add(cyl(hub, -t * .3, t * 1.3, 28, t * .2)); },
+  /* Two faceted blades meet the annular hub, leaving the concentric shafts free. */
+  dauphine: (L, w, t, hub, tail, bore) => {
+    const g = new Geo(), shoulder = L * .16, cut = (hub + bore) / 2;
+    const edge = y => [w * .5 * (y + tail) / (shoulder + tail), y];
+    const lift = ([x, y]) => !x && Math.abs(y) === cut ? t * .25 : 0;
+    for (const half of [[[0, L], [w / 2, shoulder], edge(.75 * hub), [0, cut]], [[0, -cut], edge(-cut), [0, -tail]]]) {
+      for (const side of [-1, 1]) for (const s of [-1, 1]) {
+        const n = V3.norm([side * .32, 0, s]);
+        const face = half.map(p => g.vert(side * p[0], p[1], (s > 0 ? t : 0) + s * lift(p), ...n));
+        if (side === s) face.reverse();
+        for (let i = 2; i < face.length; i++) g.tri(face[0], face[i - 1], face[i]);
+      }
+      const outline = ccw([...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])]), normals = outward(outline);
+      for (let i = 0; i < outline.length; i++) {
+        const a = outline[i], b = outline[(i + 1) % outline.length], n = normals[i];
+        g.quad(g.vert(...a, -lift(a), ...n), g.vert(...b, -lift(b), ...n), g.vert(...b, t + lift(b), ...n), g.vert(...a, t + lift(a), ...n));
+      }
+    }
+    return g.add(tubeRing(bore, hub, -t * .3, t * 1.3, 28, t * .2));
+  },
   second: (L, w, t, hub, tail) => extrude([contour(SD.union(SD.circle([0, 0], hub), SD.capsule([0, -tail], [0, L], w * .5, w * .22), SD.circle([0, -tail], hub * .8)), [-hub * 2, -tail - hub * 2, hub * 2, L * 1.05], w * .18)[0]], 0, t, t * .3)
 };
 
@@ -2525,10 +2625,18 @@ function buildWatch(R, auto) {
   /* ---- main plate ---- */
   const SW = [-6.3 - cz.sw * .075, 0], slot = SD.union(SD.box([-11.175, 0], 3.45, 5.3, 0, .3), SD.box([-14.42, 0], 1.9, 1.3, 0, .3), SD.circle(SW, 2.1)), rimBox = [-19, -19, 19, 19];
   const plate = M.part('mainplate', { kind: 'plate', ex: -0.15, label: [-7, -14, 0] }); const S1 = [-14.2, 8.5], S2 = [-3.3, 16.4], S3 = auto ? [4.9, 5.8] : [4.6, 5.2], foot = [10.6, 9.2];
-  plate.add(MAT.perlage, plateGeo(SD.sub(SD.circle(C, Rm), slot), rimBox, 0.16, -1.7, 0, [[C[0], C[1], .62], [...T, .5], ...(auto ? [] : [[...F, .55]]), [...E, .5], [...W, .85], [...Pv, .42], [...B, 1.0]], 0.16));
+  plate.add(MAT.perlage, plateGeo(SD.sub(SD.circle(C, Rm), slot), rimBox, 0.16, -1.7, 0, [[C[0], C[1], auto ? .575 : .515], [...T, .5], ...(auto ? [] : [[...F, .55]]), [...E, .5], [...W, .85], [...Pv, .42], [...B, 1.0]], 0.16));
   plate.add(MAT.perlage, plateGeo(SD.inter(SD.circle(SW, 2.3), SD.half([-9.42, 0], Math.PI)), [-12, -3, -5, 3], .12, -.65, -.02, [], .05)); /* floor of the hollow for the setting wheel */
   for (const p of [S1, S2, S3]) plate.add(MAT.nickel, cyl(1.35, -.1, Z.zb, 28, .06), M4.tr(p[0], p[1]));
-  const pj = M.part('jewels1', { info: 'jewel', kind: 'plate', ex: -0.15, group: 'frame' }); for (const [p, r, hole] of [[T, .5, .15], ...(auto ? [] : [[F, .55, .315]]), [E, .5, .11], [Pv, .42, .1]]) { jewelAt(pj, p[0], p[1], 0, r, { hole }); jewelAt(pj, p[0], p[1], -1.7, r, { dir: -1, hole }); } jewelAt(pj, W[0], W[1], 0, .85, { chaton: false }); jewelAt(pj, W[0], W[1], -1.7, .85, { dir: -1, cap: true });
+  /* One pierced stone per bearing, recessed into the main plate with its oil sink towards the dial.
+     The balance also has an endstone. The fourth pivot passes through to carry the seconds hand. */
+  const pj = M.part('jewels1', { info: 'jewel', kind: 'plate', ex: -0.15, group: 'frame' });
+  const lower = r => -.04 - .8 * r, play = .03, upper = zt - play;
+  for (const [p, r, hole] of [[T, .5, .15], ...(auto ? [] : [[F, .55, .15]]), [E, .5, .11], [Pv, .42, .1], [W, .85, .1]]) {
+    jewelAt(pj, ...p, lower(r), r, { dir: -1, hole, cap: p === W });
+  }
+  /* End positions are measured from the faces of the stones, not from the underside of the bridge. */
+  const trainArbor = (r, pivot, end) => arborGeo(r, .04, Z.zb - play, pivot, Z.bt, .04 - end);
 
   /* ---- barrel, mainspring, winding ---- */
   const drum = M.part('barrel', { group: 'energy', ex: 0.35, label: [3, 6, 2.1] }).spin(B, S => S.a.barrel), gm = gearOutline(N.b, mB); drum.add(MAT.brassCirc, extrude([gm, circlePts(.98, 30)], .32, .72, .04));
@@ -2549,16 +2657,21 @@ function buildWatch(R, auto) {
     for (const s of [.42, .28, .14]) q.push([...at([0, 1].map(c => P0[c] - t[c] * s + n[c] * s * s * .7)), zR + .2]); for (let i = 0; i <= 30; i++) { const t = i / 30, u = 1 - t; q.push([...at([0, 1].map(c => u * u * u * P0[c] + 3 * u * u * t * P1[c] + 3 * u * t * t * P2[c] + t * t * t * F[c])), zR + .2]); } csp.add(MAT.steelPol, tube(q, .09, 8)); csf.add(MAT.steelPol, cyl(.24, zR - .3, zR + .04, 16), M4.tr(...P3)); screwAt(csf, P3[0], P3[1], zR, .5, { sink: false }); /* it follows the click */ csp.pose = S => M4.chain(M4.tr(...P3), M4.rz(turn * (pawl.angle(S.a.arbor, S.lift) - g)), M4.tr(-P3[0], -P3[1])); }
 
   /* ---- going train ---- */
-  const cr = M.part('center', { group: 'train', ex: .9, label: [0, -3.8, Z.cw + .25] }).spin(C, S => S.a.center); cr.add(MAT.brassCirc, wheelGeo(gearOutline(N.c, mC), { z0: Z.cw, z1: Z.cw + .24, hub: 1.25, rim: 4.15, arm: .62 })); cr.add(MAT.steelPol, pinionGeo(N.pc, mB, .15, .95)); cr.add(MAT.steelPol, auto ? tubeRing(.36, .56, -3.2, Z.cw + .5, 26, .03) : arborGeo(.5, -3.2, Z.zb - .02, .34, .7)); cr.add(MAT.steelPol, cyl(.9, Z.cw - .25, Z.cw + .42, 30, .05));
-  const th = M.part('third', { group: 'train', ex: auto ? 1.05 : .75, label: [-2.4, -2.4, Z.tw + .2] }).spin(T, S => S.a.third); th.add(MAT.brassCirc, wheelGeo(gearOutline(N.t, m3), { z0: Z.tw, z1: Z.tw + .2, hub: 1.0, rim: m3 * N.t / 2 - .66, arm: .5 })); th.add(MAT.steelPol, pinionGeo(N.p3, mC, Z.tp, Z.tp + .62)); th.add(MAT.steelPol, arborGeo(.34, 0, Z.zb, .14, .5)); th.add(MAT.steelPol, cyl(.62, Z.tw - .16, Z.tw + .34, 24, .04));
-  const fo = M.part('fourth', { group: 'train', ex: auto ? 1.2 : .45, label: [-2.6, -2.2, Z.fw + .2] }).spin(F, S => S.a.fourth); fo.add(MAT.brassCirc, wheelGeo(gearOutline(N.f, m4), { z0: Z.fw, z1: Z.fw + .18, hub: .95, rim: m4 * N.f / 2 - .6, arm: .46 })); fo.add(MAT.steelPol, pinionGeo(N.p4, m3, Z.fp, Z.fp + (auto ? .46 : .66))); fo.add(MAT.steelPol, arborGeo(.3, auto ? -3.6 : -3.4, Z.zb, .14, .5)); fo.add(MAT.steelPol, cyl(.58, Z.fw - .12, Z.fw + .3, 24, .04));
+  /* The automatic's seconds arbor runs inside the hollow centre arbor. */
+  const cr = M.part('center', { group: 'train', ex: .9, label: [0, -3.8, Z.cw + .25] }).spin(C, S => S.a.center);
+  cr.add(MAT.brassCirc, wheelGeo(gearOutline(N.c, mC), { z0: Z.cw, z1: Z.cw + .24, hub: 1.25, rim: 4.15, arm: .62, bore: auto ? .9 : 0 }));
+  cr.add(MAT.steelPol, pinionGeo(N.pc, mB, .15, .95, .03, auto ? .56 : 0));
+  cr.add(MAT.steelPol, auto ? tubeRing(.32, .56, -3.2, Z.fp - .03, 28, .03) : arborGeo(.5, -3.2, Z.zb - .02, .34, upper - (Z.zb - .02), .7));
+  cr.add(MAT.steelPol, auto ? tubeRing(.56, .9, Z.cw - .25, Z.fp - .06, 28, .04) : cyl(.9, Z.cw - .25, Z.cw + .42, 30, .05));
+  const th = M.part('third', { group: 'train', ex: auto ? 1.05 : .75, label: [-2.4, -2.4, Z.tw + .2] }).spin(T, S => S.a.third); th.add(MAT.brassCirc, wheelGeo(gearOutline(N.t, m3), { z0: Z.tw, z1: Z.tw + .2, hub: 1.0, rim: m3 * N.t / 2 - .66, arm: .5 })); th.add(MAT.steelPol, pinionGeo(N.p3, mC, Z.tp, Z.tp + .62)); th.add(MAT.steelPol, trainArbor(.34, .14, lower(.5) + play)); th.add(MAT.steelPol, cyl(.62, Z.tw - .16, Z.tw + .34, 24, .04));
+  const fo = M.part('fourth', { group: 'train', ex: auto ? 1.2 : .45, label: [-2.6, -2.2, Z.fw + .2] }).spin(F, S => S.a.fourth); fo.add(MAT.brassCirc, wheelGeo(gearOutline(N.f, m4), { z0: Z.fw, z1: Z.fw + .18, hub: .95, rim: m4 * N.f / 2 - .6, arm: .46 })); fo.add(MAT.steelPol, pinionGeo(N.p4, m3, Z.fp, Z.fp + (auto ? .46 : .66))); fo.add(MAT.steelPol, auto ? arborGeo(.3, -3.6, Z.zb - .03, .14, Z.bt, 1.45) : trainArbor(.3, .14, -3.9)); fo.add(MAT.steelPol, cyl(.58, Z.fw - .12, Z.fw + .3, 24, .04));
 
   /* ---- escapement ---- */
-  const ew = M.part('escapewheel', { group: 'escape', ex: .55, label: [0, -1.9, 1.5] }).spin(E, S => S.a.escape); ew.add(MAT.steelPol, clubWheel(esc, { root: .74, hub: .72, arm: .32, z0: 1.24, z1: 1.46 })); ew.add(MAT.steelPol, pinionGeo(N.pe, m4, Z.ep, Z.ep + (auto ? .55 : .72), .02)); ew.add(MAT.steelPol, arborGeo(.24, 0, Z.zb, .1, .5)); ew.add(MAT.steelPol, cyl(.44, 1.14, 1.6, 22, .03));
-  const forkA = Math.PI / 2, fk = M.part('pallet', { group: 'escape', ex: .8, label: [0, 1.4, 1.9] }).spin(Pv, S => S.a.lever), Lf = D2 - rj * Math.cos(lift) + .02; fk.add(MAT.steelPol, extrude(forkGeo(esc, { fork: forkA, len: Lf, w: .30, slot: .36, slotFrom: D2 - rj - .26 }), 1.6, 1.86, .035)); fk.add(MAT.steelPol, arborGeo(.2, 0, 2.02, .09, .5)); fk.add(MAT.steelPol, cyl(.36, 1.5, 1.96, 20, .03));
+  const ew = M.part('escapewheel', { group: 'escape', ex: .55, label: [0, -1.9, 1.5] }).spin(E, S => S.a.escape); ew.add(MAT.steelPol, clubWheel(esc, { root: .74, hub: .72, arm: .32, z0: 1.24, z1: 1.46 })); ew.add(MAT.steelPol, pinionGeo(N.pe, m4, Z.ep, Z.ep + (auto ? .55 : .72), .02)); ew.add(MAT.steelPol, trainArbor(.24, .1, lower(.5) + play)); ew.add(MAT.steelPol, cyl(.44, 1.14, 1.6, 22, .03));
+  const forkA = Math.PI / 2, fk = M.part('pallet', { group: 'escape', ex: .8, label: [0, 1.4, 1.9] }).spin(Pv, S => S.a.lever), Lf = D2 - rj * Math.cos(lift) + .02; fk.add(MAT.steelPol, extrude(forkGeo(esc, { fork: forkA, len: Lf, w: .30, slot: .36, slotFrom: D2 - rj - .26 }), 1.6, 1.86, .035)); fk.add(MAT.steelPol, arborGeo(.2, .04, 2.02, .09, .5, .04 - lower(.42) - play)); fk.add(MAT.steelPol, cyl(.36, 1.5, 1.96, 20, .03));
   const guard = guardShape(D2, rj, esc.range, .03); M.part('guard', { info: 'guardpin', group: 'escape', ex: .8, label: [0, D2 - rj, 1.3] }).spin(Pv, S => S.a.lever).add(MAT.gold, guardGeo(guard, { r: .065, z: 1.34, post: D2 - rj - .5, zf: 1.6 }));
   const st = M.part('stones', { info: 'stones', group: 'escape', ex: .8, label: [-1.4, -.9, 1.5] }).spin(Pv, S => S.a.lever); for (const q of [esc.entry[0], esc.exit[0]]) st.add(MAT.ruby, extrude([q], 1.14, 1.80, .02));
-  const bal = M.part('balance', { group: 'osc', ex: 1.05, label: [0, 5.2, 2.8] }).spin(W, S => S.a.balance); balanceParts(bal, { r: auto ? 4.5 : 5.2, w: .62, z0: 2.08, z1: 2.86, hub: .85, arm: .42, arms: auto ? 3 : 2, a0: auto ? Math.PI / 3 : Math.PI / 2, screws: auto ? 0 : 16, sr: .27, rj, pin: .15, zr: 2.03, guard: { ...guard, z0: 1.18, z1: 1.5 }, armMat: MAT.gluc }); bal.add(MAT.steelPol, arborGeo(.26, .25, 3.62, .09, .45));
+  const bal = M.part('balance', { group: 'osc', ex: 1.05, label: [0, 5.2, 2.8] }).spin(W, S => S.a.balance); balanceParts(bal, { r: auto ? 4.5 : 5.2, w: .62, z0: 2.08, z1: 2.86, hub: .85, arm: .42, arms: auto ? 3 : 2, a0: auto ? Math.PI / 3 : Math.PI / 2, screws: auto ? 0 : 16, sr: .27, rj, pin: .15, zr: 2.03, guard: { ...guard, z0: 1.18, z1: 1.5 }, armMat: MAT.gluc }); bal.add(MAT.steelPol, arborGeo(.26, .25, 3.62, .09, 4.6 - play - 3.62, .25 - lower(.85) - play));
   const hs = { end: 11 * TAU, a1: auto ? -100 * DEG : -110 * DEG, z: 3.2, pins: 20 * DEG }, hair = new Strip(spiralPath({ rc: .55, coil: hairCoil(.68, 3, .16, hs.end), end: hs.end, a1: hs.a1 }), 620, 1.05); springCollet(bal, MAT.giltPol, hair, beta0, { r: .55, bore: .25, z0: 2.99, z1: 3.42, z: hs.z, thick: .055, pin: .06, slit: .07 });
   const spr = M.part('hairspring', { group: 'osc', ex: 1.35, label: [-1.4, 1.7, 3.3] }); spr.home = M4.tr(...W); spr.ribbon(MAT.blueSpring, 620, (S, d) => { hair.bend(d.pts, S.beta, hs.z, hair.before(hs.end - hs.pins - S.index * .16)); d.rib.set(d.pts, .26, .055); });
 
@@ -2572,7 +2685,7 @@ function buildWatch(R, auto) {
   const tj = M.part('jewels3', { info: 'jewel', kind: 'bridge', ex: 1.15 }); for (const p of th2) jewelAt(tj, p[0], p[1], zt, .45, { chaton: true, hole: p === E ? .11 : .15 }); for (const p of tbs) screwAt(tb, p[0], p[1], zt - .32, .8, { sink: false });
   const pd = polar(1, eta + Math.PI / 2), pf = s => [Pv[0] + pd[0] * (s > 0 ? 3.0 : -3.7), Pv[1] + pd[1] * (s > 0 ? 3.0 : -3.7)], pb = M.part('palletbridge', { info: 'bridges', kind: 'bridge', ex: 1.0, label: [0, 0, 2.7] }); pb.add(MAT.geneva, plateGeo(SD.blend(.6, SD.capsule(pf(-1), pf(1), .62), SD.circle(pf(-1), .72), SD.circle(pf(1), .72), SD.circle(Pv, .85)), [Pv[0] - 5, Pv[1] - 5, Pv[0] + 5, Pv[1] + 5], .09, 2.05, 2.55, [[...Pv, .42]], .08)); for (const s of [-1, 1]) { const q = pf(s); pb.add(MAT.nickel, cyl(.6, 0, 2.06, 22), M4.tr(q[0], q[1])); screwAt(pb, q[0], q[1], 2.45, .5, { sink: false }); } const pbj = M.part('jewels4', { info: 'jewel', kind: 'bridge', ex: 1.0 }); jewelAt(pbj, Pv[0], Pv[1], 2.55, .4, { hole: .1 });
   const ck = M.part('cock', { kind: 'bridge', ex: 1.75, label: [-1, 7, 4.8] }); ck.add(MAT.geneva, plateGeo(SD.inter(SD.blend(2.2, SD.circle(foot, 3.0), SD.capsule(foot, W, 2.3, 1.7), SD.circle(W, 2.1)), inside), rimBox, .14, 3.85, 4.75, [[...W, 1.15], [foot[0] + .5, foot[1] + .4, .82]], .2)); ck.add(MAT.nickel, plateGeo(SD.sub(SD.inter(SD.circle(foot, 2.8), inside), SD.circle(W, 6.2)), rimBox, .2, 0, 3.87, [], .02)); screwAt(ck, foot[0] + .5, foot[1] + .4, 4.45, .8, { sink: false });
-  const cj = M.part('shock', { info: 'jewel', kind: 'bridge', ex: 1.75 }); cj.home = M4.tr(...W); jewelAt(cj, 0, 0, 4.6, .78, { cap: true }); cj.add(MAT.gold, tubeRing(.8, 1.15, 4.1, 4.86, 40, .05)); { const q = [], z = 4.94; for (let i = 0; i <= 40; i++) { const t = i / 40 * TAU * .86 + 1.0, r = .72 + .16 * Math.cos(3 * t); q.push([r * Math.cos(t), r * Math.sin(t), z]); } cj.add(MAT.gold, tube(q, .05, 6)); }
+  const cj = M.part('shock', { info: 'jewel', kind: 'bridge', ex: 1.75 }); cj.home = M4.tr(...W); jewelAt(cj, 0, 0, 4.6, .78, { hole: .1, cap: true }); cj.add(MAT.gold, tubeRing(.78, 1.15, 4.1, 4.86, 40, .05)); { const q = [], z = 4.94; for (let i = 0; i <= 40; i++) { const t = i / 40 * TAU * .86 + 1.0, r = .72 + .16 * Math.cos(3 * t); q.push([r * Math.cos(t), r * Math.sin(t), z]); } cj.add(MAT.gold, tube(q, .05, 6)); }
   /* regulator: index turns around the balance pivot and shortens the working length of the spring */
   const rgA = hs.a1 - hs.pins; const reg = M.part('regulator', { group: 'osc', ex: 1.95, label: [0, -3, 5] }).spin(W, S => -S.index * .16); reg.add(MAT.steelPol, plateGeo(SD.sub(SD.blend(.25, SD.circle([0, 0], 1.72), SD.capsule([0, 0], polar(5.0, rgA + 95 * DEG), .5, .16), SD.capsule([0, 0], polar(3.05, rgA), .55, .4)), SD.circle([0, 0], 1.2)), [-5.6, -5.6, 5.6, 5.6], .07, 4.93, 5.07, [], .035)); reg.add(MAT.steelPol, tubeRing(1.21, 1.71, 4.76, 5, 96, .03)); /* the ring turns inside that of the stud, the arms pass over it */ for (const d of [-.13, .13]) reg.add(MAT.gold, cyl(.05, 3.05, 4.97, 10), M4.tr(...polar(3.0 - .02 + d, rgA)));
   const std = M.part('stud', { info: 'hairspring', group: 'osc', ex: 1.85 }); std.home = M4.tr(...W); std.add(MAT.steelPol, plateGeo(SD.sub(SD.blend(.3, SD.circle([0, 0], 1.95), SD.capsule([0, 0], polar(3.05, hs.a1), .6, .42)), SD.circle([0, 0], 1.76)), [-3.8, -3.8, 3.8, 3.8], .07, 4.76, 4.92, [], .03)); std.add(MAT.steelPol, cyl(.2, 3.0, 4.8, 16), M4.tr(...polar(3.02, hs.a1)));
@@ -2581,7 +2694,7 @@ function buildWatch(R, auto) {
   const stem = stemWork(M, plate, SW, cz);
 
   /* ---- motion work, dial, hands ---- */
-  const can = M.part('cannon', { group: 'display', ex: -.75, label: [0, 0, -3.4] }).spin(C, S => S.a.cannon); can.add(MAT.steelPol, pinionGeo(12, .15, -2.5, -1.9)); can.add(MAT.steelPol, tubeRing(.58, .78, -4.75, -1.85, 28, .03));
+  const can = M.part('cannon', { group: 'display', ex: -.75, label: [0, 0, -3.4] }).spin(C, S => S.a.cannon); can.add(MAT.steelPol, pinionGeo(12, .15, -2.5, -1.9, .03, .58)); can.add(MAT.steelPol, tubeRing(.58, .78, -4.75, -1.85, 28, .03));
   const mw = M.part('minutewheel', { group: 'display', ex: -.75, label: [0, 1.8, -2.4] }).spin([-3.6, 0], S => S.a.minutewheel); mw.add(MAT.brassCirc, wheelGeo(gearOutline(36, .15), { z0: -2.26, z1: -2.02, hub: .95, rim: 2.15, arm: .42, arms: 4 })); mw.add(MAT.steelPol, pinionGeo(10, .144, -3.0, -2.2)); mw.add(MAT.steelPol, cyl(.35, -3.05, -1.6, 18));
   const hw = M.part('hourwheel', { group: 'display', ex: -.95, label: [0, 1.7, -2.9] }).spin(C, S => S.a.hourwheel); hw.add(MAT.brassCirc, extrude([gearOutline(40, .144), circlePts(1, 26)], -2.95, -2.68, .03)); hw.add(MAT.brass, tubeRing(.84, 1.12, auto ? -4.06 : -4.15, -2.7, 30, .03));
   const dia = 36.4, dc = canvasTex(1400, 1400, (x, w) => {
@@ -2590,7 +2703,7 @@ function buildWatch(R, auto) {
     else { x.fillStyle = '#16181c'; for (let h = 0; h < 12; h++) if (h !== 6) radialText(x, ROMAN[h], 13.1 * s, h * TAU / 12, 3.5 * s, `500 $px "Times New Roman", Georgia, serif`); x.lineWidth = .07 * s; x.strokeStyle = '#16181c'; for (const r of [15.6, 16.3]) { x.beginPath(); x.arc(0, 0, r * s, 0, TAU); x.stroke(); } ticks(x, 60, 15.6 * s, 16.3 * s, .09 * s); ticks(x, 12, 15.6 * s, 16.3 * s, .28 * s); x.save(); x.translate(0, 9 * s); x.fillStyle = '#e9e4d6'; x.beginPath(); x.arc(0, 0, 4.4 * s, 0, TAU); x.fill(); x.lineWidth = .06 * s; for (const r of [4.4, 3.75]) { x.beginPath(); x.arc(0, 0, r * s, 0, TAU); x.stroke(); } x.fillStyle = '#16181c'; ticks(x, 60, 3.75 * s, 4.1 * s, .06 * s); ticks(x, 12, 3.75 * s, 4.4 * s, .11 * s); for (const n of [60, 15, 30, 45]) radialText(x, String(n), 3.05 * s, n / 60 * TAU, 1.05 * s, `$px "Times New Roman", Georgia, serif`, true); x.restore(); }
   });
   const dial = M.part('dial', { group: 'display', kind: 'dial', ex: -1.35, label: [-9, 9, -3.6] }); dial.add(dialMat(R, dc, dia, 1, { rough: auto ? .3 : .22, back: [.72, .70, .66] }), extrude([circlePts(17.9, 120), circlePts(1.18, 30), ...(auto ? [] : [circlePts(.42, 20, F)])], -3.62, -3.32, .06));
-  const hm = auto ? MAT.steelPol : MAT.blue, fl = z => M4.chain(M4.tr(0, 0, z), M4.sc(1, 1, -1)); const hh = M.part('hourhand', { info: 'hands', group: 'display', kind: 'dial', ex: -1.6, label: [0, 6, -4] }).spin(C, S => S.hour); hh.add(hm, auto ? handGeo.dauphine(9.0, 1.9, .2, 1.3, 2) : handGeo.leaf(9.0, 1.9, .2, 1.35), fl(-3.9)); const mh = M.part('minutehand', { info: 'hands', group: 'display', kind: 'dial', ex: -1.75, label: [0, 10, -4.4] }).spin(C, S => S.minute); mh.add(hm, auto ? handGeo.dauphine(14.6, 1.5, .18, 1.1, 2.4) : handGeo.leaf(14.4, 1.5, .18, 1.1), fl(-4.45)); mh.add(MAT.steelPol, cyl(.75, -4.95, -4.5, 26, .08));
+  const hm = auto ? MAT.steelPol : MAT.blue, fl = z => M4.chain(M4.tr(0, 0, z), M4.sc(1, 1, -1)); const hh = M.part('hourhand', { info: 'hands', group: 'display', kind: 'dial', ex: -1.6, label: [0, 6, -4] }).spin(C, S => S.hour); hh.add(hm, auto ? handGeo.dauphine(9.0, 1.9, .2, 1.3, 2, 1.11) : handGeo.leaf(9.0, 1.9, .2, 1.35, 1.11), fl(-3.9)); const mh = M.part('minutehand', { info: 'hands', group: 'display', kind: 'dial', ex: -1.75, label: [0, 10, -4.4] }).spin(C, S => S.minute); mh.add(hm, auto ? handGeo.dauphine(14.6, 1.5, .18, 1.1, 2.4, .77) : handGeo.leaf(14.4, 1.5, .18, 1.1, .77), fl(-4.45)); mh.add(MAT.steelPol, auto ? tubeRing(.16, .75, -4.85, -4.5, 28, .06) : cyl(.75, -4.95, -4.5, 26, .08));
   const sh = M.part('secondhand', { info: 'hands', group: 'display', kind: 'dial', ex: -1.9, label: [0, 3, -4] }).spin(F, S => S.second); sh.add(auto ? MAT.steelPol : MAT.blue, auto ? handGeo.second(15.4, .24, .12, .7, 4.4) : handGeo.second(3.9, .2, .12, .42, 1.2), fl(auto ? -5.05 : -3.85)); if (!auto) sh.add(MAT.steelPol, cyl(.16, -4.1, -3.3, 14)); else sh.add(MAT.steelPol, cyl(.3, -5.3, -4.9, 20, .05));
 
   /* ---- automatic winding ---- */
@@ -3594,8 +3707,10 @@ class Engine {
     return [{ kind: esc.kind, flip: pen ? -1 : 1, rot: 0, R: esc.R, pivot, center, teeth, pallets, wheel: esc.outline.map(l => l.map(p => flat(at(W, p[0], p[1])))), lines: esc.shape ? esc.shape.map(put) : pallets, split: esc.entry.length, spin: pen ? 1 : -1, turn: pen === even ? 1 : -1, contact: touch(teeth, pallets, .012 * esc.R) }];
   }
   setWind(share) { this.S.windGoal = null; this.S.wind = clamp(share, 0, 1) * this.M.power.turns; this.dirty = 3; }
-  /* time shown by the hands, in seconds after 12 */
-  shown() { const S = this.S; return ((S.tod0 + (S.a.center - S.a0.center + S.set) / TAU * 3600) % 43200 + 43200) % 43200; }
+  /* The centre wheel of K1 advances only once per remontoire cycle. The digital readout
+     follows elapsed beats, including the measured rate, and the offset set with the hands. */
+  shown() { const S = this.S; return ((S.tod0 + S.clockT + S.set / TAU * 3600) % 43200 + 43200) % 43200; }
+  seekBeat(osc) { const S = this.S; S.clockT += (osc - S.osc) * 3600 / this.M.bph; S.osc = osc; this.pose(); }
   step(beats = 1, dur = .9) { this.paused = true; this.S.osc = Math.round(this.S.osc * 1000) / 1000; this.stepLeft = beats; this.stepRate = beats / dur; this.dirty = 2; if (!this.S.running) return; }
   /* ---- camera ---- */
   view(v, instant) { const g = this.cam.g; if (v.yaw !== undefined) { let d = v.yaw * DEG - g.yaw; d -= TAU * Math.round(d / TAU); g.yaw += d; } if (v.pitch !== undefined) g.pitch = v.pitch * DEG; if (v.dist !== undefined) g.dist = v.dist * (this.aspectFit || 1); if (v.at) { g.at = v.at.slice(); g.deep = 0; } if (instant) { Object.assign(this.cam, { yaw: g.yaw, pitch: g.pitch, dist: g.dist, deep: g.deep, at: g.at.slice() }); } this.cam.soft = v.soft || 4.2; this.dirty = 3; }
@@ -3721,7 +3836,7 @@ const INFO = {
   hairspring: [['Vlásek', 'Balance spring'], ['Tenká spirála, která setrvačku vrací do středu. Vnitřní konec je zakolíkovaný v kroužku na její osičce a otáčí se s ní, vnější stojí. Čím dál se setrvačka vychýlí, tím silněji vlásek táhne, proto velké i malé kmity trvají stejně dlouho.', 'A fine spiral that returns the balance to its centre. Its inner end is pinned in a collet on the balance staff and turns with it, the outer end stands still. The further the balance swings, the harder the spring pulls, so large and small swings take the same time.'], ['Setrvačka by se nevracela a neměla by stálý takt.', 'The balance would not return and would have no steady rate.']],
   regulator: [['Regulační ručička', 'Regulator'], ['Dva kolíčky svírají vlásek a zkracují jeho činnou délku. Kratší vlásek je tužší a hodinky jdou rychleji.', 'Two pins embrace the hairspring and shorten its working length. A shorter spring is stiffer and the watch runs faster.'], ['Chod by se ladil jen hmotností setrvačky. I to se u přesných strojů dělá.', 'The rate could be set only by changing the balance itself, which fine movements in fact do.']],
   jewelk: [['Kameny K1', 'Jewels of K1'], ['Čep se otáčí v provrtaném rubínu a koncem se opírá o průhledný krycí diamant v ocelové destičce. Kameny jsou u K1 doložené u setrvačky a u třetího, korunového a krokového kola, diamant ale výslovně jen nahoře u setrvačky. Ostatní diamanty, rubín a kameny pátého kola a větrníku jsou podle rekonstrukce H4. Sytá barva a kameny na obou koncích osy jsou odhad.', 'The pivot turns in a pierced ruby and its end touches a clear diamond end stone in a steel piece. In K1 jewels are recorded for the balance and the third, contrate and escape wheels, but diamond is named only for the upper end of the balance. The other diamonds, the ruby and the jewels of the fifth wheel and the fly follow a reconstruction of H4. The deep colour and the stones at both ends of an arbor are assumptions.'], ['Čepy by si otvory v mosazi vymačkaly. Na konci převodu, kde je síla malá, by tření navíc rušilo chod.', 'Pivots would wear their holes in the brass oval. At the end of the train, where the force is small, friction would also disturb the rate.']],
-  jewel: [['Kameny', 'Jewels'], ['Ložiska ze syntetického rubínu. Leštěný čep v nich klouže v kapce oleje téměř bez opotřebení.', 'Bearings of synthetic ruby. A polished pivot runs in them in a drop of oil with almost no wear.'], ['Čepy by si otvory v mosazi vymačkaly a kola by přestala správně zabírat.', 'Pivots would wear their holes in the brass oval and the gears would mesh badly.']],
+  jewel: [['Kameny', 'Jewels'], ['Ložiska ze syntetického rubínu. Leštěný čep v nich klouže v kapce oleje. Dlouhý čep vteřinového kola může procházet ložiskem až k ručičce. U setrvačky omezuje podélnou vůli ještě krycí kámen.', 'Bearings of synthetic ruby. A polished pivot runs in a drop of oil. A long fourth-wheel pivot can pass through the bearing to carry the seconds hand. The balance also has endstones to limit axial play.'], ['Čepy by si otvory v mosazi vymačkaly a kola by přestala správně zabírat.', 'Pivots would wear their holes in the brass oval and the gears would mesh badly.']],
   bridges: [['Můstky', 'Bridges'], ['Drží horní konce hřídelů. Pruhy (ženevské vlny) a leštěné hrany jsou tradiční úprava povrchu.', 'Hold the upper ends of the arbors. The stripes (Côtes de Genève) and polished edges are traditional finishing.'], ['Kola by se neměla o co opřít.', 'The wheels would have no upper support.']],
   cock: [['Můstek setrvačky', 'Balance cock'], ['Nese horní ložisko setrvačky, držák vlásku a regulační ručičku.', 'Carries the upper balance bearing, the hairspring stud and the regulator.'], ['Setrvačka by neměla horní ložisko.', 'The balance would have no upper bearing.']],
   mainplate: [['Základní deska', 'Main plate'], ['Základ, na kterém je vše postavené. Kruhové perlování zachytává prach a je ozdobou.', 'The base everything is built on. The circular graining catches dust and is decorative.'], ['Osy kol by nedržely přesné vzdálenosti.', 'The arbors would not keep their exact distances.']],
@@ -3818,7 +3933,7 @@ const TOURS = {
     { t: ['Krok: brzda i pohon zároveň', 'The escapement: brake and motor'], b: ['Bez brzdy by se pero vybilo za pár vteřin. <b>Kotva</b> proto <b>krokové kolo</b> střídavě zastavuje a pouští. Tikání je náraz zubu na rubínovou paletu. Díváte se od číselníku, 25× zpomaleně.', 'Without a brake the spring would run down in seconds. So the <b>pallet fork</b> stops and releases the <b>escape wheel</b> in turn. The tick is a tooth hitting a ruby pallet. You look from the dial side, slowed down 25×.'], v: { yaw: 192, pitch: 16, dist: 32, at: [7, -6, 1.6] }, f: ['escapewheel', 'pallet', 'guard', 'stones', 'balance', 'hairspring', 'fourth'], l: { bridge: 'hide', dial: 'hide', case: 'hide' }, s: .04 },
     { t: ['Jeden úder krok za krokem', 'One beat, step by step'], b: ['Zub se zarazí o bok <b>palety</b> a stojí. Červený kolík <b>setrvačky</b> vjede do <b>vidličky</b> a paletu odtáhne. Zub se opře do jejího šikmého čela a postrčí ji. Pak přepadne a jiný zub narazí na druhou paletu: to je tik.<br>Díváte se od číselníku, obrázek dole ukazuje totéž zblízka. Posouvejte fázi ručně.', 'A tooth is stopped by the side of a <b>pallet</b> and stands still. The red pin of the <b>balance</b> enters the <b>fork</b> and draws the pallet away. The tooth leans on its slanted end and nudges it. Then it drops off and another tooth hits the other pallet: that is the tick.<br>You are looking from the dial side; the picture below shows the same from close up. Move the phase by hand.'], v: { yaw: 180, pitch: 5, dist: 29, at: [7.7, -5.4, 1.8] }, f: ['escapewheel', 'pallet', 'guard', 'stones', 'balance', 'hairspring'], l: { bridge: 'hide', dial: 'hide', case: 'hide' }, s: 0, a: ['phase', 'step'] },
     { t: ['Srdce stroje', 'The heart'], b: ['<b>Setrvačka</b> s <b>vláskem</b> je kyvadlo, které funguje v každé poloze. Vlásek dýchá: stahuje se a rozpíná. Velký i malý kmit trvají stejně dlouho, a proto hodinky jdou rovnoměrně, i když pero slábne.', 'The <b>balance</b> with its <b>hairspring</b> is a pendulum that works in any position. The spring breathes in and out. Large and small swings take the same time, so the watch keeps its rate even as the mainspring weakens.'], v: { yaw: -14, pitch: 34, dist: 27, on: 'balance' }, f: ['balance', 'hairspring', 'pallet', 'guard', 'stones', 'escapewheel', 'regulator', 'stud'], l: { bridge: 'hide' }, s: .12 },
-    { t: ['Seřízení chodu', 'Regulation'], b: ['<b>Regulační ručička</b> posouvá kolíčky po vlásku. Kratší volná část znamená tužší pružinu a rychlejší chod. Vyzkoušejte posuvník a sledujte měřicí přístroj: čára stoupá, když se hodinky předbíhají.', 'The <b>regulator</b> slides two pins along the hairspring. A shorter free length means a stiffer spring and a faster rate. Try the slider and watch the timing trace: the line climbs when the watch gains.'], v: { yaw: 6, pitch: 24, dist: 21, on: 'balance' }, g: ['regulator'], a: ['index', 'graph'] },
+    { t: ['Seřízení chodu', 'Regulation'], b: ['<b>Regulační ručička</b> posouvá dva zlaté kolíčky podél modrého vlásku. Kratší volná část znamená tužší pružinu a rychlejší chod. Vyzkoušejte posuvník a sledujte měřicí přístroj: čára stoupá, když se hodinky předbíhají.', 'The <b>regulator</b> slides two gold pins along the blue hairspring. A shorter free length means a stiffer spring and a faster rate. Try the slider and watch the timing trace: the line climbs when the watch gains.'], v: { yaw: 23, pitch: -48, dist: 8.5, at: [9.55, -3.1, 3.85] }, l: { bridge: 'hide' }, g: ['regulator'], a: ['index', 'graph'] },
     { t: ['Pod číselníkem', 'Under the dial'], b: ['<b>Minutová trubka</b> se točí jednou za hodinu. Přes <b>střídné kolo</b> se pohyb zpomalí 12× a <b>hodinové kolo</b> nese malou ručičku. Trubka drží na ose jen třením, aby šel nastavit čas. Zrychleno 600×.', 'The <b>cannon pinion</b> turns once an hour. Through the <b>minute wheel</b> the motion is slowed 12× and the <b>hour wheel</b> carries the short hand. The cannon pinion is held only by friction so the time can be set. Sped up 600×.'], v: { yaw: 168, pitch: 14, dist: 42, at: [-3, 0, -2] }, f: ['cannon', 'minutewheel', 'hourwheel', 'hands', 'setwheel', 'mainplate'], l: { dial: 'show' }, s: 600 },
     { t: ['Nastavení času', 'Setting the time'], b: ['Povytažená korunka otočí <b>páčku</b>, ta odtlačí <b>rameno</b> a s ním <b>posuvnou spojku</b> od natahovacího pastorku k <b>nastavovacímu kolu</b>. Jedna korunka tak má dvě funkce. Držte tlačítko pro posun ručiček.', 'The crown, when pulled, turns a <b>lever</b> that pushes the <b>yoke</b> and with it the <b>sliding clutch</b> from the winding pinion to the <b>setting wheel</b>. One crown gets two functions. Hold a button to move the hands.'], v: { yaw: 196, pitch: 20, dist: 38, at: [-9, 0, 0] }, f: ['crown', 'clutch', 'windpinion', 'setwheel', 'minutewheel', 'cannon', 'hourwheel'], a: ['set'], pull: 1 },
     { t: ['Všechno pohromadě', 'All together'], b: ['Teď už znáte celý řetěz. Klikněte na libovolný díl a zjistíte, co dělá a co by se stalo bez něj. V záložce <b>Zkoušet</b> můžete hodinky zahřát, nechat zestárnout olej nebo je nechat vybít.', 'Now you know the whole chain. Click any part to learn what it does and what would happen without it. Under <b>Experiment</b> you can heat the watch, let its oil age or let it run down.'], v: { yaw: 40, pitch: 18, dist: 118, at: [0, 0, 1] }, x: .85, l: { case: 'hide' } }
@@ -3867,6 +3982,17 @@ const TOURS = {
   ]
 };
 const UI = {
+  display: ['Zobrazení', 'Display'], tvMode: ['Režim pro televizi', 'TV mode'], tvOff: ['Ukončit TV', 'Exit TV'], panel: ['Panel', 'Panel'],
+  quality: ['Priorita vykreslování', 'Rendering priority'], autoQ: ['Automatika', 'Automatic'], smoothQ: ['Plynulost', 'Smoothness'], detailQ: ['Detail', 'Detail'],
+  autoHelp: ['Kvalita se přizpůsobí rychlosti zařízení a aktuálnímu pohledu.', 'Quality adapts to your device and the current view.'],
+  smoothHelp: ['Omezí efekty pohybu a podle potřeby sníží rozlišení. Vhodné pro pomalejší zařízení.', 'Limits motion effects and adjusts resolution as needed. Suited to slower devices.'],
+  detailHelp: ['Nejvyšší kvalita i při otáčení. Na slabších zařízeních se může pohyb zpomalit.', 'Highest quality even when rotating. Motion may be less smooth on slower devices.'],
+  stats: ['Zobrazit FPS a rozlišení', 'Show FPS and resolution'], presentation: ['Prezentace', 'Slideshow'],
+  startShow: ['Spustit prezentaci', 'Start slideshow'], stopShow: ['Ukončit prezentaci', 'End slideshow'], stay: ['Pozastavit střídání pohledů', 'Pause slideshow'], resume: ['Pokračovat v prezentaci', 'Resume slideshow'],
+  interval: ['Doba jednoho pohledu', 'Time per view'], tvHint: ['← → Pohled　 ↑ ↓ Hodiny　 OK Ovládání', '← → View　 ↑ ↓ Clock　 OK Controls'],
+  tvNav: ['← → Výběr　 OK Potvrdit　 ↑ Zpět', '← → Select　 OK Confirm　 ↑ Back'], tvPanel: ['Zobrazit nebo skrýt panel', 'Show or hide panel'],
+  tvHelp: ['Šipkami změníte pohled a model. Tlačítko OK otevře ovládání, Zpět se vrátí k hodinám.', 'Use arrows for views and models. OK selects the controls. Back returns to the clock.'],
+  showHelp: ['Pět modelů se postupně vystřídá. Po ukončení se vrátíte ke své práci.', 'Cycles through all five models. End the slideshow to return to your previous view.'],
   title: ['Jak fungují hodiny', 'How Watches Work'], guide: ['Průvodce', 'Guide'], parts: ['Díly', 'Parts'], lab: ['Zkoušet', 'Experiment'], next: ['Další', 'Next'], prev: ['Zpět', 'Back'], restart: ['Od začátku', 'Start again'], play: ['Spustit', 'Play'], pause: ['Pozastavit', 'Pause'], step: ['O úder dál', 'One beat'], speed: ['Rychlost', 'Speed'], explode: ['Rozložit', 'Explode'], labels: ['Popisky', 'Labels'], colors: ['Barvy funkcí', 'Function colours'], sound: ['Zvuk', 'Sound'], views: ['Pohled', 'View'],
   vHome: ['Celek', 'Whole'], vBack: ['Stroj', 'Movement'], vDial: ['Číselník', 'Dial'], vEsc: ['Krok', 'Escapement'], vOsc: ['Oscilátor', 'Oscillator'], vSide: ['Z boku', 'Side'], without: ['Bez něj', 'Without it'], isolate: ['Ukázat samostatně', 'Isolate'], showall: ['Ukázat vše', 'Show all'], hide: ['Skrýt', 'Hide'], look: ['Přiblížit', 'Zoom in'], close: ['Zavřít', 'Close'], layers: ['Kryty a vrstvy', 'Covers and layers'], show: ['Plné', 'Solid'], ghost: ['Průhledné', 'Clear'], off: ['Skryté', 'Hidden'],
   L_dial: ['Číselník a ručičky', 'Dial and hands'], L_bridge: ['Můstky', 'Bridges'], L_case: ['Pouzdro', 'Case'], L_rotor: ['Rotor', 'Rotor'], L_cover: ['Víko pérovníku', 'Barrel cover'], L_plate: ['Základní deska', 'Main plate'], L_keys: ['Klíče', 'Keys'],
@@ -3876,7 +4002,7 @@ const UI = {
   alarmT: ['Čas buzení', 'Alarm time'], ring: ['Zazvonit teď', 'Ring now'], alarmoff: ['Vypnout zvonění', 'Silence it'], alarmon: ['Zapnout budík', 'Arm the alarm'], alarmwind: ['Natáhnout budík', 'Wind the alarm'], aspring: ['Pero budíku', 'Alarm spring'], comp: ['Teplotní korekce', 'Temperature correction'], compH: ['Vypnutá ukazuje, co by dělal samotný ocelový vlásek.', 'Off shows what a plain steel spring would do.'], force: ['Šnek a remontoár', 'Fusee and remontoire'], forceH: ['Vypnuté: na krok působí přímo slábnoucí pero.', 'Off: the weakening spring acts directly on the escapement.'], forceG: ['Síla na krok během vybíjení', 'Force on the escapement as the spring runs down'], fSpring: ['pero', 'spring'], fFusee: ['po šneku', 'after the fusee'], fRem: ['po remontoáru', 'after the remontoire'],
   remont: ['Přejít k dalšímu dotažení', 'Jump to the next rewind'], sea: ['Kde je loď?', 'Where is the ship?'], seaErr: ['Chyba hodin', 'Clock error'], seaDays: ['Dní na moři', 'Days at sea'], seaLat: ['Zeměpisná šířka', 'Latitude'], seaRes: ['Po {d} dnech se loď zakreslí o <b>{km} km</b> vedle.', 'After {d} days the ship is plotted <b>{km} km</b> off.'], seaPrize: ['Limit hlavní ceny 20 000 liber byla půlka stupně: asi 55 km u rovníku.', 'The limit for the full £20,000 prize was half a degree: about 55 km at the equator.'], real: ['skutečná poloha', 'true position'], plotted: ['zakreslená poloha', 'plotted position'],
   maintR: ['Teď táhne šnek. Jeho rohatka, kolo udržovacího pera i hnací kolo se točí společně.', 'Now the fusee pulls. Its ratchet, the maintaining wheel and the great wheel turn together.'], maintW: ['Teď táhne jen modré pero. Šnek jede zpátky, kolo udržovacího pera stojí a hnací kolo jde dál.', 'Now only the blue spring pulls. The fusee goes backwards, the maintaining wheel stands and the great wheel goes on.'],
-  train: ['Převodový řetěz', 'Gear train'], goK1: ['Otevřít K1', 'Open K1'], reset: ['Vrátit výchozí', 'Reset'], hint: ['Tažením otáčíte, pravým tlačítkem nebo se Shiftem posouváte, kolečkem přibližujete. Klikněte na díl.', 'Drag to rotate, right-drag or hold Shift to pan, scroll to zoom. Click a part.'], hintT: ['Prstem otáčíte, dvěma přibližujete. Ťukněte na díl.', 'Drag to rotate, pinch to zoom. Tap a part.'], nogl: ['Aplikace potřebuje WebGL 2, který tento prohlížeč neposkytuje. Zkuste aktuální Chrome, Edge, Firefox nebo Safari a zapnutou grafickou akceleraci.', 'This app needs WebGL 2, which this browser does not provide. Try a current Chrome, Edge, Firefox or Safari with hardware acceleration on.'], loading: ['Sestavuji stroj…', 'Assembling the movement…'], legend: ['Barvy podle funkce', 'Colours by function'], about: ['O modelu', 'About the model'], aboutT: ['Tvary zubů, převody a dotyky v kroku jsou spočítané, ne nakreslené. Stroje jsou didaktické, nejde o repliky konkrétních kalibrů. Výjimkou je K1: rozmístění a počty zubů jsou podle Harrisonova popisu a výkresů H4, vzhled podle fotek originálu v Greenwichi. Díly, které na fotkách nejsou vidět, a rytí jsou odhad. Tvar diamantů a jejich záběr vychází z popisu H4 a z animace Harrisonova kroku, takže je přibližný. Hloubka záběru u hodinek, budíku a kyvadlových hodin odpovídá hodinářským příručkám: zub dosedá jen kousek za hranu palety nebo kolíku. U hodinek ho paleta v klidu přesahuje asi o 0,05 mm, proto je u kroku lupa. Účinky teploty, oleje a magnetismu jsou zjednodušené.', 'Tooth shapes, gear ratios and escapement contact are computed, not drawn. The movements are teaching models, not replicas of particular calibres. K1 is the exception: its layout and tooth counts follow Harrison’s description and drawings of H4, its looks follow photographs of the original in Greenwich. Parts not visible in the photographs and the engraving are estimates. The shape and depth of the diamonds follow descriptions of H4 and an animation of Harrison’s escapement, so they are approximate. In the watches, the alarm clock and the pendulum clock the depth of engagement follows horological textbooks: a tooth lands only a little past the edge of the pallet or pin. In the watches the pallet overlaps it by about 0.05 mm at rest, which is why there is a magnifier. The effects of temperature, oil and magnetism are simplified.'], keysT: ['Klávesy: mezerník spustí a zastaví, → posune o úder, PageUp a PageDown listují průvodcem, L popisky, C barvy, X rozložení, R výchozí pohled, 1 až 5 typ hodin.', 'Keys: space plays and pauses, → advances one beat, PageUp and PageDown move through the guide, L labels, C colours, X explode, R default view, 1 to 5 choose the clock.'], drag: ['Chod', 'Rate']
+  train: ['Převodový řetěz', 'Gear train'], goK1: ['Otevřít K1', 'Open K1'], reset: ['Vrátit výchozí', 'Reset'], hint: ['Tažením otáčíte, pravým tlačítkem nebo se Shiftem posouváte, kolečkem přibližujete. Klikněte na díl.', 'Drag to rotate, right-drag or hold Shift to pan, scroll to zoom. Click a part.'], hintT: ['Prstem otáčíte, dvěma přibližujete. Ťukněte na díl.', 'Drag to rotate, pinch to zoom. Tap a part.'], nogl: ['Aplikace potřebuje WebGL 2, který tento prohlížeč neposkytuje. Zkuste aktuální Chrome, Edge, Firefox nebo Safari a zapnutou grafickou akceleraci.', 'This app needs WebGL 2, which this browser does not provide. Try a current Chrome, Edge, Firefox or Safari with hardware acceleration on.'], loading: ['Sestavuji stroj…', 'Assembling the movement…'], legend: ['Barvy podle funkce', 'Colours by function'], about: ['O modelu', 'About the model'], aboutT: ['Tvary zubů, převody a dotyky v kroku jsou spočítané, ne nakreslené. Stroje jsou didaktické, nejde o repliky konkrétních kalibrů. Výjimkou je K1: rozmístění a počty zubů jsou podle Harrisonova popisu a výkresů H4, vzhled podle fotek originálu v Greenwichi. Díly, které na fotkách nejsou vidět, a rytí jsou odhad. Tvar diamantů a jejich záběr vychází z popisu H4 a z animace Harrisonova kroku, takže je přibližný. Hloubka záběru u hodinek, budíku a kyvadlových hodin odpovídá hodinářským příručkám: zub dosedá jen kousek za hranu palety nebo kolíku. U hodinek ho paleta v klidu přesahuje asi o 0,05 mm, proto je u kroku lupa. Účinky teploty, oleje a magnetismu jsou zjednodušené.', 'Tooth shapes, gear ratios and escapement contact are computed, not drawn. The movements are teaching models, not replicas of particular calibres. K1 is the exception: its layout and tooth counts follow Harrison’s description and drawings of H4, its looks follow photographs of the original in Greenwich. Parts not visible in the photographs and the engraving are estimates. The shape and depth of the diamonds follow descriptions of H4 and an animation of Harrison’s escapement, so they are approximate. In the watches, the alarm clock and the pendulum clock the depth of engagement follows horological textbooks: a tooth lands only a little past the edge of the pallet or pin. In the watches the pallet overlaps it by about 0.05 mm at rest, which is why there is a magnifier. The effects of temperature, oil and magnetism are simplified.'], keysT: ['Klávesy: mezerník spustí a zastaví, → posune o úder, PageUp a PageDown listují průvodcem, L popisky, C barvy, X rozložení, R výchozí pohled, 1 až 5 typ hodin. O otevře nastavení zobrazení, T přepne režim TV, D ukáže FPS a rozlišení, P spustí nebo ukončí prezentaci.', 'Keys: space plays and pauses, → advances one beat, PageUp and PageDown move through the guide, L labels, C colours, X explode, R default view, 1 to 5 choose the clock. O opens display settings, T toggles TV mode, D shows FPS and resolution, P starts or ends the slideshow.'], drag: ['Chod', 'Rate']
 };
 /* what happens in each part of a beat: title and one plain sentence */
 const PHASES = {
@@ -3917,7 +4043,13 @@ const store = { get(k) { try { return localStorage.getItem('mechwatch.' + k); } 
 let lang = 0, app = null;
 const tx = v => Array.isArray(v) ? v[lang] : v, T = k => tx(UI[k]);
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null) continue; if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && !k.startsWith('aria') && k !== 'role') e[k] = v; else e.setAttribute(k, v); } for (const c of kids.flat()) if (c !== null && c !== undefined) e.append(c); return e; };
-const ICONS = { play: '<path d="M7 4.5v15l12-7.5z"/>', pause: '<path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/>', step: '<path d="M5 5v14M10 6l9 6-9 6z"/>', sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>', labels: '<path d="M4 5h9l3 3.5-3 3.5H4zM9 12v7"/>', colors: '<circle cx="8.5" cy="9" r="4.5"/><circle cx="15.5" cy="9" r="4.5"/><circle cx="12" cy="15" r="4.5"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>' };
+const ICONS = {
+  tv: '<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20h8"/>',
+  display: '<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
+  panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+  show: '<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M10 7v6l5-3zM12 17v4m-4 0h8"/>',
+  left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>', pause: '<path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/>', step: '<path d="M5 5v14M10 6l9 6-9 6z"/>', sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>', labels: '<path d="M4 5h9l3 3.5-3 3.5H4zM9 12v7"/>', colors: '<circle cx="8.5" cy="9" r="4.5"/><circle cx="15.5" cy="9" r="4.5"/><circle cx="12" cy="15" r="4.5"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>' };
 const icon = n => { const s = document.createElement('span'); s.style.display = 'contents'; s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; return s; };
 const formats = [[], []];
 const num = (v, d = 0) => {
@@ -3964,12 +4096,12 @@ const ACTIONS = {
   wind: () => { const M = app.M, b = holdButton(T('wind'), () => { app.S.pullGoal = 0; app.S.windCmd = ui.tab === 'guide' && step().w || 1; }, () => { app.S.windCmd = 0; }, 'main'); watch(() => { const f = (app.share() > .9995 || app.M.sag && app.S.full > 0) && !(M.magic && app.S.shake > 0); b.textContent = f ? T('full') : T('wind'); }); return h('div', { class: 'ctl' }, b); },
   maint: () => h('div', {}, ACTIONS.wind(), (() => { const o = h('p', { class: 'note', style: 'margin-top:-6px;min-height:4.4em' }); watch(() => { const t = T(app.S.free > .5 ? 'maintW' : 'maintR'); if (o.textContent !== t) o.textContent = t; }); return o; })()),
   power: () => slider({ label: T('power'), min: 0, max: 1, get: () => app.windShare(), set: v => app.windTo(v), done: () => { app.S.windHand = 0; }, fmt: v => num(v * 100) + ' % · ' + fmtHours(v * app.M.power.turns * app.M.power.hoursPerTurn), help: app.M.ratchet && !app.M.ratchet.loose ? T(app.modelId === 'pendulum' ? 'powerW' : 'powerH') : '' }),
-  phase: () => { const now = h('p', { class: 'big' }), why = h('p', { class: 'note', style: 'margin:3px 0 14px;min-height:4.4em' }), pic = closeUp(); watch(() => { const [a, b] = app.rush ? PHASES.fast : phaseText(); if (now.textContent !== tx(a)) { now.textContent = tx(a); why.textContent = tx(b); } }); const s = slider({ label: T('phase'), min: 0, max: 1.999, get: () => app.rush ? .5 : oscToPhase(app.S.osc), set: v => { app.paused = true; app.stepLeft = 0; app.S.osc = swingOf(app.S.osc) + phaseToOsc(v); app.pose(); refresh(); }, fmt: v => v < 1 ? tx(['tik', 'tick']) : tx(['tak', 'tock']) }); return h('div', {}, pic, now, why, s); },
+  phase: () => { const now = h('p', { class: 'big' }), why = h('p', { class: 'note', style: 'margin:3px 0 14px;min-height:4.4em' }), pic = closeUp(); watch(() => { const [a, b] = app.rush ? PHASES.fast : phaseText(); if (now.textContent !== tx(a)) { now.textContent = tx(a); why.textContent = tx(b); } }); const s = slider({ label: T('phase'), min: 0, max: 1.999, get: () => app.rush ? .5 : oscToPhase(app.S.osc), set: v => { app.paused = true; app.stepLeft = 0; app.seekBeat(swingOf(app.S.osc) + phaseToOsc(v)); refresh(); }, fmt: v => v < 1 ? tx(['tik', 'tick']) : tx(['tak', 'tock']) }); return h('div', {}, pic, now, why, s); },
   step: () => h('div', { class: 'ctl', style: 'margin-top:14px' }, button(T('step'), () => app.step(1, 2.4))),
   index: () => slider({ label: T('index'), min: -1, max: 1, step: .01, get: () => app.S.index, set: v => { app.S.index = v; }, fmt: v => fmtRate(v * (app.modelId === 'alarm' ? 180 : 60)), ends: [T('slower'), T('faster')] }),
   graph: () => h('div', { class: 'ctl' }, h('div', { class: 'top' }, h('span', { style: 'margin-bottom:5px' }, T('tg')), (() => { const o = h('output'); watch(() => { o.textContent = app.S.running ? fmtRate(app.S.rate) : T('stopped'); }); return o; })()), timing(), h('p', { class: 'note' }, T('tgHelp'))),
   set: () => { const S = app.S, crown = app.modelId === 'manual' || app.modelId === 'auto', go = d => () => { if (crown) S.pullGoal = 1; S.setCmd = d * 1.3; }, stop = () => { S.setCmd = 0; }; const pull = crown ? h('button', { class: 'btn', onclick() { S.pullGoal = S.pullGoal ? 0 : 1; refresh(); } }) : null; if (pull) watch(() => { pull.textContent = S.pullGoal ? T('pushC') : T('pullC'); pull.setAttribute('aria-pressed', !!S.pullGoal); });
-    const o = h('output'); watch(() => { o.textContent = fmtClock(app.shown(), true); }); return h('div', { class: 'ctl' }, h('div', { class: 'top' }, h('span', { style: 'margin-bottom:6px' }, T('setTime')), o), h('div', { class: 'row' }, pull, holdButton('−', go(-1), stop), holdButton('+', go(1), stop), button(T('now'), () => { const d = new Date(), t = (d.getHours() % 12) * 3600 + d.getMinutes() * 60 + d.getSeconds(); let e = t - app.shown(); e -= 43200 * Math.round(e / 43200); S.setLeft = e / 3600 * TAU; if (crown) S.pullGoal = 1; }))); },
+    const o = h('output'); watch(() => { o.textContent = fmtClock(app.shown(), true); }); return h('div', { class: 'ctl' }, h('div', { class: 'top' }, h('span', { style: 'margin-bottom:6px' }, T('setTime')), o), h('div', { class: 'row' }, pull, holdButton('−', go(-1), stop), holdButton('+', go(1), stop), button(T('now'), () => { const d = new Date(), t = (d.getHours() % 12) * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000; let e = t - app.shown(); e -= 43200 * Math.round(e / 43200); S.setLeft = e / 3600 * TAU; if (crown) S.pullGoal = 1; }))); },
   shake: () => { const o = h('p', { class: 'note' }); watch(() => { const S = app.S; o.textContent = tx([`Rotor: ${num(S.rotTurns, 1)} otáčky, natočeno na ${num(S.gain)} min chodu`, `Rotor: ${num(S.rotTurns, 1)} turns, ${num(S.gain)} min of running gained`]); }); return h('div', { class: 'ctl' }, button(T('shake'), () => { app.S.shake = 2.6; app.S.rotTurns = 0; app.S.gain = 0; app.paused = false; app.stepLeft = 0; if (app.speed > 1 || app.speed < .1) app.speed = 1; }, 'main'), o); },
   wear: () => slider({ label: T('wear'), min: 0, max: 1, step: .01, get: () => app.S.act, set: v => { app.S.act = v; }, fmt: v => num(v * 100) + ' %', ends: [T('rest'), T('lively')] }),
   temp: () => slider({ label: T('temp'), min: -15, max: 45, step: 1, get: () => app.S.temp, set: v => { app.S.temp = v; }, fmt: v => num(v) + ' °C' }),
@@ -3987,7 +4119,7 @@ const ACTIONS = {
   alarmwind: () => { const s = slider({ label: T('aspring'), min: 0, max: 1, get: () => app.windShare(app.M.alarmRatchet), set: v => app.windTo(v, app.M.alarmRatchet), done: () => { app.S.awHand = 0; }, fmt: v => num(v * 100) + ' %' }); return h('div', {}, s, h('div', { class: 'ctl' }, holdButton(T('alarmwind'), () => { app.S.awind = 1; }, () => { app.S.awind = 0; }))); },
   comp: () => toggle({ label: T('comp'), get: () => app.S.comp, set: v => { app.S.comp = v; }, help: T('compH') }),
   force: () => h('div', {}, toggle({ label: T('force'), get: () => app.S.force, set: v => { app.S.force = v; }, help: T('forceH') }), forceGraph()),
-  remont: () => h('div', { class: 'ctl' }, button(T('remont'), () => { const S = app.S, left = (1 - S.remU) * 37.5, slow = app.speed < .5, skip = 2 * Math.floor((left - (slow ? 2 : 5)) / 2); if (skip > 0) S.osc += skip; app.paused = false; app.stepLeft = 0; if (!slow) app.speed = 1; }, 'main'), (() => { const o = h('p', { class: 'note' }); watch(() => { const s = (1 - app.S.remU) * 7.5; o.textContent = tx([['Kolo stojí opřené o háček.', 'Kolíček odtlačuje západku.', 'Kolo se točí a dotahuje pružinu.'], ['The wheel leans on the hook.', 'A pin pushes the detent aside.', 'The wheel turns and rewinds the spring.']][lang][app.S.remState] || '') + ' ' + tx([`Do dalšího dotažení ${num(s, 1)} s.`, `Next rewind in ${num(s, 1)} s.`]); }); return o; })()),
+  remont: () => h('div', { class: 'ctl' }, button(T('remont'), () => { const S = app.S, left = (1 - S.remU) * 37.5, slow = app.speed < .5, skip = 2 * Math.floor((left - (slow ? 2 : 5)) / 2); if (skip > 0) app.seekBeat(S.osc + skip); app.paused = false; app.stepLeft = 0; if (!slow) app.speed = 1; }, 'main'), (() => { const o = h('p', { class: 'note' }); watch(() => { const s = (1 - app.S.remU) * 7.5; o.textContent = tx([['Kolo stojí opřené o háček.', 'Kolíček odtlačuje západku.', 'Kolo se točí a dotahuje pružinu.'], ['The wheel leans on the hook.', 'A pin pushes the detent aside.', 'The wheel turns and rewinds the spring.']][lang][app.S.remState] || '') + ' ' + tx([`Do dalšího dotažení ${num(s, 1)} s.`, `Next rewind in ${num(s, 1)} s.`]); }); return o; })()),
   goK1: () => h('div', { class: 'ctl' }, h('button', { class: 'btn main', onclick: () => openModel('k1') }, T('goK1'))),
   sea: () => seaChart(), train: () => trainList()
 };
@@ -4084,37 +4216,327 @@ const dot = g => h('i', { class: 'dot', style: 'background:' + css(g) });
 const glow = l => { app.glow = l ? new Set(l) : ui.tab === 'guide' && step().g ? new Set(step().g) : null; poke(); };
 const tour = () => TOURS[app.modelId], step = () => tour()[ui.step];
 
+/* Display preferences. Keep separate timing histories so trying a preset does not
+   teach the automatic controller that a different quality was fast or slow. */
+const display = { quality: 'auto', stats: false, tv: false, panel: false, interval: 15 };
+const qualities = ['auto', 'smooth', 'detail'], intervals = [8, 15, 30];
+const viewNames = ['vHome', 'vBack', 'vDial', 'vSide', 'vEsc', 'vOsc'];
+const modelNames = Object.keys(MODELS);
+let presentation = null;
+const cycle = (list, i) => list[(i % list.length + list.length) % list.length];
+const qualityKey = mode => mode === 'auto' ? 'quality4' : 'quality4-' + mode;
+function controllers(mode, first) {
+  const smooth = mode === 'smooth', moving = smooth ? 3 : 0, fixed = smooth ? SHARP : 0;
+  const pace = new Pace(LEVELS.slice(moving).map(l => l.cost));
+  const flow = new Pace(FLOWS.slice(fixed).map(l => l.cost), smooth ? 0 : 2, SHARP - fixed);
+  pace.offset = moving; flow.offset = fixed;
+  if (mode !== 'detail') {
+    try {
+      const data = JSON.parse(store.get(qualityKey(mode)));
+      for (const [p, saved] of [[pace, data.known], [flow, data.flow]]) {
+        for (const [k, item] of Object.entries(saved || {})) {
+          if (!Number.isInteger(item.level) || item.level < 0 || item.level >= p.costs.length) continue;
+          p.known[k] = data.day === today() ? item : { level: item.level };
+        }
+      }
+    } catch { /* a new device or no storage */ }
+  }
+  pace.start(first); flow.start(first);
+  return { pace, flow };
+}
+const actualLevel = p => p.level + (p.offset || 0);
+function saveLevels() {
+  const { pace, flow } = app;
+  store.set(qualityKey(display.quality), JSON.stringify({ day: today(), known: pace.known, flow: flow.known }));
+}
+function setQuality(mode) {
+  if (display.quality === mode) return;
+  display.quality = mode; store.set('priority', mode);
+  Object.assign(app, controllers(mode, app.modelId));
+  app.pace.start(paceId()); app.R.level = actualLevel(app.pace); tune(true);
+  app.R.job = app.R.still = app.R.fine = null;
+  resetMeter(); poke();
+}
+
+/* Count work actually submitted to WebGL, not browser animation callbacks.
+   Report the output canvas, which can differ from both CSS size and moving-layer size. */
+const meter = { start: 0, count: 0, fps: null };
+function resetMeter() { meter.start = performance.now(); meter.count = 0; meter.fps = null; }
+function updateMeter(now) {
+  if (!display.stats || document.hidden) return;
+  if (app.drawn) meter.count++;
+  const ms = now - meter.start;
+  if (ms >= 1000) { meter.fps = Math.round(meter.count * 1000 / ms); meter.count = 0; meter.start = now; }
+  const { width, height } = app.canvas;
+  const text = (meter.fps ?? '–') + ' FPS · ' + width + ' × ' + height + ' px';
+  if (meter.text !== text) { meter.node.textContent = text; meter.text = text; }
+}
+function attachMeter() {
+  if (meter.node) meter.node.remove();
+  meter.node = null;
+  if (!display.stats) return;
+  resetMeter(); meter.text = null;
+  meter.node = h('div', { id: 'stats' }); $('read').append(meter.node);
+}
+
+/* Display menu, shared by the desktop and TV controls. */
+function tool(id, glyph, caption, click, cls = '') {
+  return h('button', { id, class: 'icon ' + cls, 'aria-label': caption, title: caption, onclick: click },
+    icon(glyph), h('span', { class: 'txt' }, caption));
+}
+function labelIcon(b, glyph, text, caption = false) {
+  b.title = text; b.setAttribute('aria-label', text);
+  b.replaceChildren(icon(glyph), ...(caption ? [h('span', { class: 'txt' }, text)] : []));
+}
+function showDisplay() {
+  const box = $('display');
+  const choices = (title, items, current, select) => {
+    const row = h('div', { class: 'choices', role: 'group', 'aria-label': title });
+    for (const [value, text] of items) {
+      row.append(h('button', { 'aria-pressed': value === current, onclick() {
+        select(value);
+        for (const b of row.children) b.setAttribute('aria-pressed', b === this);
+      } }, text));
+    }
+    return row;
+  };
+  const qualityHelp = h('p', { class: 'note', 'aria-live': 'polite' }, T(display.quality + 'Help'));
+  const close = () => { if (box.close) box.close(); else { box.removeAttribute('open'); $('bDisplay').focus(); } };
+  const stats = h('button', { class: 'sw', role: 'switch', 'aria-checked': display.stats, onclick: toggleStats },
+    h('span', {}, T('stats')), h('i'));
+  box.replaceChildren(
+    h('div', { class: 'head' }, h('h2', { id: 'displayTitle' }, T('display')),
+      h('button', { class: 'icon', id: 'displayClose', 'aria-label': T('close'), onclick: close }, icon('close'))),
+    h('section', {}, h('h3', {}, T('quality')),
+      choices(T('quality'), qualities.map(q => [q, T(q + 'Q')]), display.quality, mode => {
+        setQuality(mode); qualityHelp.textContent = T(mode + 'Help');
+      }), qualityHelp, stats),
+    h('section', {}, tool('displayTV', 'tv', T(display.tv ? 'tvOff' : 'tvMode'), () => { close(); toggleTV(); }, 'action'),
+      h('p', { class: 'note' }, T('tvHelp'))),
+    h('section', {}, h('h3', {}, T('interval')),
+      choices(T('interval'), intervals.map(n => [n, n + ' s']), display.interval, value => {
+        display.interval = value; store.set('interval', value);
+      }), h('p', { class: 'note' }, T('showHelp')),
+      tool('displayShow', 'show', T('startShow'), () => { close(); startPresentation(); }, 'action main'))
+  );
+  if (box.showModal) box.showModal(); else box.setAttribute('open', '');
+  box.querySelector('.choices [aria-pressed=true]').focus();
+}
+function toggleStats() {
+  display.stats = !display.stats;
+  store.set('stats', display.stats ? '1' : '0');
+  const b = $('display').querySelector('.sw');
+  if (b) b.setAttribute('aria-checked', display.stats);
+  attachMeter(); poke();
+}
+function buildDisplayTools() {
+  const tv = $('bTV'), prefs = $('bDisplay');
+  tv.disabled = prefs.disabled = false;
+  labelIcon(tv, 'tv', T(display.tv ? 'tvOff' : 'tvMode')); tv.setAttribute('aria-pressed', display.tv);
+  labelIcon(prefs, 'display', T('display'));
+  tv.title += ' (T)'; prefs.title += ' (O)';
+  tv.onclick = toggleTV; prefs.onclick = showDisplay;
+  const strip = $('tvBar'); strip.hidden = !display.tv;
+  if (!display.tv) return;
+  strip.replaceChildren(h('span', { id: 'tvHint' }, T('tvHint')),
+    tool('tvPlay', 'pause', T('pause'), togglePlay),
+    tool('tvPanel', 'panel', T('panel'), () => togglePanel()),
+    tool('tvShow', 'show', T('presentation'), startPresentation),
+    tool('tvOptions', 'display', T('display'), showDisplay),
+    tool('tvExit', 'tv', T('tvOff'), toggleTV));
+  $('tvPanel').setAttribute('aria-label', T('tvPanel')); $('tvPanel').setAttribute('aria-pressed', display.panel);
+  strip.onfocusin = () => { $('tvHint').textContent = T('tvNav'); };
+  strip.onfocusout = () => { $('tvHint').textContent = T('tvHint'); };
+  paintTVPlay();
+}
+function paintTVPlay() {
+  const b = $('tvPlay');
+  if (b) labelIcon(b, app.paused ? 'play' : 'pause', T(app.paused ? 'play' : 'pause'), true);
+}
+function toggleTV() {
+  display.tv = !display.tv; display.panel = false;
+  $('app').classList.toggle('tv', display.tv); $('app').classList.remove('withPanel');
+  buildDisplayTools(); placeLegend($('legend')); fit(); poke(); app.canvas.focus({ preventScroll: true });
+}
+function togglePanel() {
+  display.panel = !display.panel;
+  $('app').classList.toggle('withPanel', display.panel);
+  $('tvPanel').setAttribute('aria-pressed', display.panel);
+  placeLegend($('legend')); fit(); poke();
+  (display.panel ? $('tab-' + ui.tab) : app.canvas).focus({ preventScroll: true });
+}
+function tvView(direction) {
+  if (ui.tab === 'guide') { const paused = app.paused; setTab('parts'); app.paused = paused; }
+  closeCard(); showAll(); app.explodeGoal = 0;
+  display.view = cycle(viewNames, viewNames.indexOf(display.view || 'vHome') + direction);
+  viewPreset(display.view); app.canvas.focus({ preventScroll: true });
+}
+
+/* Arrow navigation also works on remotes without Tab, a mouse, or a full keyboard. */
+function moveFocus(root, current, direction) {
+  const list = [...root.querySelectorAll('button:not(:disabled),input,select,summary')].filter(el => el.offsetWidth && el.tabIndex >= 0);
+  if (!list.length) return;
+  const b = cycle(list, list.indexOf(current) + direction);
+  b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+function displayKey(e, field) {
+  const el = e.target, k = e.key, back = k === 'Escape' || k === 'Backspace' || k === 'BrowserBack' || [461, 10009].includes(e.keyCode);
+  const x = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0;
+  const y = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
+  const box = $('display');
+  if (k === 'OK' && (el.tagName === 'BUTTON' || el.tagName === 'SUMMARY')) {
+    e.preventDefault(); el.click(); return true;
+  }
+  if (box.hasAttribute('open')) {
+    if (back) { e.preventDefault(); $('displayClose').click(); }
+    else if (x || y) { e.preventDefault(); moveFocus(box, el, x || y); }
+    return true;
+  }
+  if (presentation) {
+    if (back || k.toLowerCase() === 'p') stopPresentation();
+    else if (x || y) changeSlide(x || y * viewNames.length);
+    else if (k === 'd' || k === 'D') toggleStats();
+    else if (k === ' ' || (k === 'Enter' || k === 'OK') && el.tagName !== 'BUTTON') pausePresentation();
+    else return true;
+    e.preventDefault(); return true;
+  }
+  if (!field && !e.repeat && !e.shiftKey && /^[tpdo]$/i.test(k)) {
+    e.preventDefault(); ({ t: toggleTV, p: startPresentation, d: toggleStats, o: showDisplay })[k.toLowerCase()](); return true;
+  }
+  if (!display.tv) return false;
+  const strip = $('tvBar'), inStrip = strip.contains(el), inPanel = $('panel').contains(el);
+  if (back) {
+    if (!$('card').hidden) closeCard();
+    else if (display.panel) togglePanel();
+    else if (inStrip || el.tagName === 'BUTTON') app.canvas.focus();
+    else toggleTV();
+  } else if (inStrip && (x || y)) {
+    if (x) moveFocus(strip, el, x);
+    else (y > 0 && display.panel ? $('tab-' + ui.tab) : app.canvas).focus();
+  } else if (inPanel && (x || y)) {
+    if (field && x) return true;
+    if (y < 0 && $('tabs').contains(el)) $('tvPanel').focus();
+    else moveFocus($('panel'), el, y || x);
+  } else if (el === app.canvas || el === document.body) {
+    if (x) tvView(x);
+    else if (y) openModel(cycle(modelNames, modelNames.indexOf(pendingId || app.modelId) + y));
+    else if (k === 'Enter' || k === 'OK') $('tvPlay').focus();
+    else return false;
+  } else if (x || y) moveFocus(el.closest('#card, header') || strip, el, x || y);
+  else return false;
+  e.preventDefault(); return true;
+}
+
+/* Run the slideshow on fresh simulation states. The cached models keep their own M.S
+   and the controls keep their bindings, so the user's experiment resumes where it stopped. */
+function startPresentation() {
+  if (presentation || pendingModel) return;
+  const saved = {};
+  for (const key of ['cam', 'aspectFit', 'layers', 'hidden', 'focus', 'glow', 'selected', 'speed', 'paused',
+    'stepLeft', 'explode', 'explodeGoal', 'colors', 'colorsGoal']) saved[key] = app[key];
+  presentation = { id: app.modelId, saved, index: modelNames.indexOf(app.modelId) * viewNames.length, paused: false };
+  app.cam = { ...app.cam, at: app.cam.at.slice(), g: { ...app.cam.g, at: app.cam.g.at.slice() } };
+  $('app').classList.add('showing');
+  $('tip').hidden = true; $('legend').hidden = true;
+  const bar = $('presenter');
+  bar.hidden = false;
+  bar.replaceChildren(h('div', { class: 'progress' }),
+    h('div', { class: 'caption', 'aria-live': 'polite' }, h('strong'), h('small')),
+    tool('showPrev', 'left', T('prev'), () => changeSlide(-1)),
+    tool('showPause', 'pause', T('stay'), pausePresentation),
+    tool('showNext', 'right', T('next'), () => changeSlide(1)),
+    tool('showStop', 'close', T('stopShow'), stopPresentation));
+  app.canvas.focus({ preventScroll: true });
+  changeSlide(0);
+}
+function changeSlide(by) {
+  const d = presentation;
+  const n = viewNames.length, count = n * modelNames.length;
+  d.index = (d.index + by + count) % count;
+  const id = modelNames[Math.floor(d.index / n)], view = viewNames[d.index % n];
+  const changed = d.current !== id;
+  if (changed) {
+    d.current = id; app.load(id); app.S = app.newState(app.M);
+    app.explode = app.explodeGoal = app.colors = app.colorsGoal = 0;
+    app.speed = 1; app.paused = false; app.pose(); fit(true);
+    app.view(MODELS[id].home, true); app.pace.start(paceId()); app.R.level = actualLevel(app.pace);
+    buildRead();
+  }
+  app.layers = { ...MODELS[id].layers }; app.focus = app.glow = null;
+  viewPreset(view);
+  if (changed) { app.view({}, true); app.alpha.clear(); }
+  tune(true);
+  $('presenter').querySelector('strong').textContent = tx(MODEL_TEXT[id].name);
+  $('presenter').querySelector('small').textContent = T(view) + '  ·  ' + (d.index + 1) + ' / ' + count;
+  d.remaining = display.interval * 1000;
+  scheduleSlide();
+}
+function scheduleSlide() {
+  const d = presentation;
+  if (!d) return;
+  clearTimeout(d.timer);
+  const line = $('presenter').querySelector('.progress');
+  const remaining = d.remaining / (display.interval * 1000);
+  line.style.transition = 'none'; line.style.transform = 'scaleX(' + (1 - remaining) + ')';
+  if (d.paused || document.hidden) { d.until = null; return; }
+  d.until = performance.now() + d.remaining;
+  if (!reduced) {
+    line.getBoundingClientRect();
+    line.style.transition = 'transform ' + d.remaining + 'ms linear'; line.style.transform = 'scaleX(1)';
+  }
+  d.timer = setTimeout(() => changeSlide(1), d.remaining);
+}
+function holdSlide() {
+  const d = presentation;
+  if (d && d.until !== null) d.remaining = Math.max(0, d.until - performance.now());
+}
+function pausePresentation() {
+  const d = presentation;
+  holdSlide(); d.paused = !d.paused;
+  labelIcon($('showPause'), d.paused ? 'play' : 'pause', T(d.paused ? 'resume' : 'stay'), true);
+  scheduleSlide();
+}
+function stopPresentation() {
+  const d = presentation; if (!d) return;
+  clearTimeout(d.timer); presentation = null;
+  $('app').classList.remove('showing'); $('presenter').hidden = true; $('presenter').replaceChildren();
+  app.load(d.id); Object.assign(app, d.saved); app.pose(); fit(); tune(true);
+  buildRead(); paintLegend(); paintBar(); refresh(); poke();
+  app.canvas.focus({ preventScroll: true });
+}
+
 /* ---- choosing a clock ---- */
 const validModel = id => Object.prototype.hasOwnProperty.call(MODELS, id);
-let pendingModel;
+let pendingModel, pendingId;
 function openModel(id, at = 0, tab) {
+  if (presentation) stopPresentation();
   clearTimeout(pendingModel);
   if (!validModel(id)) id = 'manual'; const first = !app.models[id]; $('msg').hidden = !first; $('msgText').textContent = T('loading');
   const go = () => {
-    pendingModel = null;
+    pendingId = pendingModel = null; display.view = 'vHome';
     const keepFocus = $('models').contains(document.activeElement);
-    app.load(id); if (tab) ui.tab = tab; app.S.windCmd = app.S.setCmd = app.S.windHand = app.S.awind = app.S.awHand = 0; app.pose(); ui.step = clamp(at, 0, TOURS[id].length - 1); trace = []; traceY = traceN = 0; $('msg').hidden = true; ui.ready = true; if (reduced && id === 'auto') app.S.act = 0; fit(true); app.view(MODELS[id].home, true); app.pace.start(paceId()); app.pace.skip = 3; /* the first pictures of a clock take longer than all others */ app.R.level = app.pace.level; closeCard();
+    app.load(id); if (tab) ui.tab = tab; app.S.windCmd = app.S.setCmd = app.S.windHand = app.S.awind = app.S.awHand = 0; app.pose(); ui.step = clamp(at, 0, TOURS[id].length - 1); trace = []; traceY = traceN = 0; $('msg').hidden = true; ui.ready = true; if (reduced && id === 'auto') app.S.act = 0; fit(true); app.view(MODELS[id].home, true); app.pace.start(paceId()); app.pace.skip = 3; /* the first pictures of a clock take longer than all others */ app.R.level = actualLevel(app.pace); closeCard();
     $('tip').hidden = true; app.canvas.classList.remove('hot'); $('body').scrollTop = 0;
     if (ui.tab !== 'guide') freeRoam();
     buildAll(ui.tab !== 'guide'); if (ui.tab === 'guide') applyStep(true); else paintHash();
     if (keepFocus) $('models').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
     store.set('model', id);
   };
-  if (first) pendingModel = setTimeout(go, 30); else go();
+  if (first) { pendingId = id; pendingModel = setTimeout(go, 30); } else go();
 }
 /* Every view keeps the moving parts as fine as this device manages there. The side with the dial is remembered on its own (only the hands move there, so it can be
    drawn much finer than the wheels on the other side), and so are hidden layers and every step of the zoom. */
 const zoomId = () => '/z' + Math.round(2 * Math.log2(app.cam.g.dist / (app.aspectFit || 1) / MODELS[app.modelId].home.dist)), paceId = () => app.modelId + zoomId();
-function flowId() { const g = app.cam.g, l = app.layers; return app.modelId + (Math.cos(g.yaw) * Math.cos(g.pitch) < -.2 ? '/dial' : '/back') + Object.keys(l).filter(k => l[k] !== 'show').sort().map(k => (l[k] === 'hide' ? '-' : '~') + k).join('') + (ui.tab === 'guide' ? '/' + ui.step : '') + zoomId(); }
+function flowId() { const g = app.cam.g, l = app.layers; return app.modelId + (Math.cos(g.yaw) * Math.cos(g.pitch) < -.2 ? '/dial' : '/back') + Object.keys(l).filter(k => l[k] !== 'show').sort().map(k => (l[k] === 'hide' ? '-' : '~') + k).join('') + (!presentation && ui.tab === 'guide' ? '/' + ui.step : '') + zoomId(); }
 function tune(anew) {
-  const f = flowId(), p = paceId(); if (anew || app.flow.id !== f) { app.flow.start(f); app.R.flow = app.flow.level; } else app.flow.stirred = true; if (app.pace.id !== p) { app.pace.follow(p); app.R.level = app.pace.level; }
+  const f = flowId(), p = paceId(); if (anew || app.flow.id !== f) { app.flow.start(f); app.R.flow = actualLevel(app.flow); } else app.flow.stirred = true; if (app.pace.id !== p) { app.pace.follow(p); app.R.level = actualLevel(app.pace); }
 }
 function freeRoam() { ui.names = null; app.focus = null; app.glow = null; app.hidden.clear(); app.layers = { ...MODELS[app.modelId].layers }; app.explodeGoal = 0; app.colorsGoal = 0; app.speed = 1; app.paused = false; app.stepLeft = 0; app.S.pullGoal = 0; tune(true); paintLegend(); poke(); }
 
 /* ---- guide ---- */
 function applyStep(first) {
   const s = step(), M = app.M, S = app.S, v = { ...s.v }; app.focus = s.f ? new Set(s.f) : null; app.glow = s.g ? new Set(s.g) : null; app.hidden.clear(); for (const k of s.n || []) app.hidden.add(k); app.layers = { ...MODELS[app.modelId].layers, ...(s.l || {}) }; app.explodeGoal = s.x || 0; app.colorsGoal = s.c ? 1 : 0; app.stepLeft = 0; app.paused = s.s === 0; app.speed = s.s || 1; S.pullGoal = s.pull || 0; if (S.act !== undefined) S.act = reduced ? 0 : s.act ?? .22; closeCard();
-  if (v.on) { const p = M.by[v.on] || M.parts.find(q => q.info === v.on), c = M4.apply(p.home, p.mid); v.at = [c[0], c[1], c[2]]; } if (s.s === 0) S.osc = swingOf(S.osc) + phaseToOsc(.3);
+  if (v.on) { const p = M.by[v.on] || M.parts.find(q => q.info === v.on), c = M4.apply(p.home, p.mid); v.at = [c[0], c[1], c[2]]; } if (s.s === 0) app.seekBeat(swingOf(S.osc) + phaseToOsc(.3));
   ui.names = s.k ? new Set(s.k) : null; app.view({ ...v, soft: first ? 3 : 3.4 }, reduced); tune(true); buildPanel(); paintLegend(); paintHash(); poke();
 }
 function goStep(n) { $('hint').style.opacity = 0; const c = clamp(n, 0, tour().length - 1); ui.step = c; ui.tab = 'guide'; applyStep(); $('body').scrollTop = 0; }
@@ -4164,7 +4586,7 @@ function resetState() { const M = app.M, old = app.S; app.S = M.S = app.newState
 function buildPanel() {
   watchers = [];
   const body = $('body'), keep = body.scrollTop, tabs = [['guide', T('guide')], ['parts', T('parts')], ['lab', T('lab')]], legend = $('legend');
-  const active = document.activeElement, inTabs = $('tabs').contains(active), nav = $('nav'), at = Array.from(nav.children).indexOf(active);
+  const active = document.activeElement, inSteps = active.closest('.steps'), inTabs = $('tabs').contains(active), nav = $('nav'), at = Array.from(nav.children).indexOf(active);
   $('tabs').replaceChildren(...tabs.map(([k, t], i) => h('button', {
     role: 'tab', id: 'tab-' + k, 'aria-selected': ui.tab === k, 'aria-controls': 'body', tabIndex: ui.tab === k ? 0 : -1,
     onclick: () => setTab(k), onkeydown(e) {
@@ -4178,6 +4600,7 @@ function buildPanel() {
   placeLegend(legend);
   nav.hidden = ui.tab !== 'guide'; if (!nav.hidden) nav.replaceChildren(...guideNav());
   if (inTabs) $('tab-' + ui.tab).focus({ preventScroll: true });
+  else if (inSteps && ui.tab === 'guide') body.querySelector('.steps .now').focus({ preventScroll: true });
   else if (at > 0 && !nav.hidden) (nav.children[at].disabled ? nav.lastElementChild : nav.children[at]).focus({ preventScroll: true });
   body.scrollTop = keep; paintBar();
 }
@@ -4186,32 +4609,36 @@ function setTab(k) { if (k === ui.tab) return; const was = ui.tab; ui.tab = k; $
 /* ---- header and transport bar ---- */
 const bar = {};
 function buildAll(panel = true) {
+  buildDisplayTools();
   document.documentElement.lang = lang ? 'en' : 'cs'; document.title = T('title'); $('title').textContent = T('title'); $('models').setAttribute('aria-label', tx(['Typ hodin', 'Type of clock'])); $('gl').setAttribute('aria-label', tx(['Trojrozměrný model hodinového stroje', 'Three-dimensional model of the movement']));
   $('models').replaceChildren(...Object.keys(MODELS).map(id => h('button', { 'aria-pressed': id === app.modelId, title: tx(MODEL_TEXT[id].sub), onclick: () => { if (id !== app.modelId || pendingModel) openModel(id); } }, tx(MODEL_TEXT[id].name)))); const on = $('models').querySelector('[aria-pressed=true]'); if (on && $('models').scrollWidth > $('models').clientWidth) $('models').scrollLeft = on.offsetLeft - 20;
   $('bLang').textContent = lang ? 'Česky' : 'English'; paintSound(); const mk = (ic, label, fn) => h('button', { class: 'icon', 'aria-label': label, title: label, onclick: fn }, icon(ic), h('span', { class: 'txt' }, label));
   bar.play = h('button', { class: 'icon play', onclick: togglePlay }); bar.step = mk('step', T('step'), () => { app.step(1, app.M.bph < 9000 ? 1 : .9); paintBar(); }); bar.speed = h('input', { type: 'range', min: 0, max: SPEEDS.length - 1, step: 1, 'aria-label': T('speed'), oninput() { app.speed = SPEEDS[+bar.speed.value]; app.paused = false; app.stepLeft = 0; paintBar(); } }); bar.sout = h('output'); bar.ex = h('input', { type: 'range', min: 0, max: 1, step: .01, 'aria-label': T('explode'), oninput() { app.explodeGoal = +bar.ex.value; poke(); paintBar(); } });
-  bar.labels = mk('labels', T('labels'), () => { ui.labels = !(ui.labels || ui.names); ui.names = null; placeLegend($('legend')); paintBar(); poke(); }); bar.colors = mk('colors', T('colors'), () => { app.colorsGoal = app.colorsGoal ? 0 : 1; paintLegend(); paintBar(); poke(); }); bar.view = h('select', { 'aria-label': T('views'), onchange() { viewPreset(bar.view.value); bar.view.selectedIndex = 0; } }, h('option', { value: '' }, T('views')), ['vHome', 'vBack', 'vDial', 'vSide', 'vEsc', 'vOsc'].map(k => h('option', { value: k }, T(k))));
+  bar.labels = mk('labels', T('labels'), () => { ui.labels = !(ui.labels || ui.names); ui.names = null; placeLegend($('legend')); paintBar(); poke(); }); bar.colors = mk('colors', T('colors'), () => { app.colorsGoal = app.colorsGoal ? 0 : 1; paintLegend(); paintBar(); poke(); }); bar.view = h('select', { 'aria-label': T('views'), onchange() { viewPreset(bar.view.value); bar.view.selectedIndex = 0; } }, h('option', { value: '' }, T('views')), viewNames.map(k => h('option', { value: k }, T(k))));
   $('bar').setAttribute('aria-label', tx(['Přehrávání a zobrazení', 'Playback and display'])); $('bar').replaceChildren(h('div', { class: 'grp' }, bar.play, bar.step), h('label', {}, h('span', { class: 'txt' }, T('speed')), bar.speed, bar.sout), h('label', {}, T('explode'), bar.ex), h('div', { class: 'grp' }, bar.labels, bar.colors, bar.view));
   $('hint').textContent = matchMedia('(pointer:coarse)').matches ? T('hintT') : T('hint'); buildRead(); buildLabels(); if (panel) { buildPanel(); paintLegend(); }
 }
 function paintBar() {
-  if (!bar.play || !app.S) return; const p = app.paused; if (bar.wasP !== p || !bar.play.firstChild) { bar.play.replaceChildren(icon(p ? 'play' : 'pause')); const t = T(p ? 'play' : 'pause'); bar.play.setAttribute('aria-label', t); bar.play.title = t; bar.wasP = p; } const i = nearSpeed(app.speed); if (+bar.speed.value !== i) bar.speed.value = i; bar.speed.style.setProperty('--p', i / (SPEEDS.length - 1) * 100 + '%'); const speed = fmtSpeed(app.speed), t = p ? tx(['pozastaveno', 'paused']) : speed; if (bar.sout.textContent !== t) bar.sout.textContent = t; if (bar.speed.getAttribute('aria-valuetext') !== speed) bar.speed.setAttribute('aria-valuetext', speed); if (!bar.ex.matches(':active')) bar.ex.value = app.explodeGoal; bar.ex.style.setProperty('--p', app.explodeGoal * 100 + '%'); bar.labels.setAttribute('aria-pressed', ui.labels || !!ui.names); bar.colors.setAttribute('aria-pressed', !!app.colorsGoal);
+  if (!bar.play || !app.S) return; const p = app.paused; if (bar.wasP !== p || !bar.play.firstChild) { bar.play.replaceChildren(icon(p ? 'play' : 'pause')); const t = T(p ? 'play' : 'pause'); bar.play.setAttribute('aria-label', t); bar.play.title = t; bar.wasP = p; if (display.tv) paintTVPlay(); } const i = nearSpeed(app.speed); if (+bar.speed.value !== i) bar.speed.value = i; bar.speed.style.setProperty('--p', i / (SPEEDS.length - 1) * 100 + '%'); const speed = fmtSpeed(app.speed), t = p ? tx(['pozastaveno', 'paused']) : speed; if (bar.sout.textContent !== t) bar.sout.textContent = t; if (bar.speed.getAttribute('aria-valuetext') !== speed) bar.speed.setAttribute('aria-valuetext', speed); if (!bar.ex.matches(':active')) bar.ex.value = app.explodeGoal; bar.ex.style.setProperty('--p', app.explodeGoal * 100 + '%'); bar.labels.setAttribute('aria-pressed', ui.labels || !!ui.names); bar.colors.setAttribute('aria-pressed', !!app.colorsGoal);
 }
 function togglePlay() { app.paused = !app.paused; app.stepLeft = 0; paintBar(); poke(); }
 function placeLegend(legend) {
-  if (ui.compact.matches || ui.labels || ui.names) $('body').querySelector('h2').after(legend);
+  if (display.tv ? display.panel : ui.compact.matches || ui.labels || ui.names) $('body').querySelector('h2').after(legend);
   else if (legend.parentNode !== $('stage')) $('stage').insertBefore(legend, $('hint'));
 }
 function paintLegend() { const l = $('legend'); l.hidden = !app.colorsGoal; if (l.hidden) return; const used = new Set(app.M.parts.map(p => p.group)); l.replaceChildren(...GROUP_ORDER.filter(g => used.has(g)).map(g => h('div', {}, tx(GROUP_NAMES[g]), dot(g)))); }
-const CLOSEUP = { manual: { vEsc: [6, 16, 27], vOsc: [-12, 34, 34] }, auto: { vEsc: [6, 16, 27], vOsc: [-12, 34, 34] }, pendulum: { vEsc: [180, 4, 190], vOsc: [160, 5, 520] }, alarm: { vEsc: [4, 14, 85], vOsc: [4, 20, 110] }, k1: { vEsc: [-62, 14, 70], vOsc: [-12, 36, 150] } };
+const CLOSEUP = { manual: { vEsc: [6, 16, 27], vOsc: [-12, 34, 34] }, auto: { vEsc: [6, 16, 27], vOsc: [-12, 34, 34] }, pendulum: { vEsc: [180, 4, 190], vOsc: [18, 5, 520] }, alarm: { vEsc: [4, 14, 85], vOsc: [4, 20, 110] }, k1: { vEsc: [-62, 14, 70], vOsc: [-12, 36, 150] } };
 function viewPreset(k) {
-  const id = app.modelId, home = MODELS[id].home, c = (CLOSEUP[id] || {})[k]; if (k === 'vHome') { app.view(home, reduced); app.explodeGoal = 0; } else if (k === 'vBack') app.view({ ...home, yaw: 8, pitch: 16 }, reduced); else if (k === 'vDial') { app.layers.dial = 'show'; app.view({ ...home, yaw: 180, pitch: 3 }, reduced); } else if (k === 'vSide') app.view({ ...home, yaw: 84, pitch: 6 }, reduced);
-  else if (c) { app.focus = null; app.layers.bridge = 'hide'; if (id === 'auto') app.layers.rotor = 'hide'; if (id === 'pendulum') { app.layers.dial = 'hide'; app.layers.bridge = k === 'vEsc' ? 'ghost' : 'show'; } app.view({ yaw: c[0], pitch: c[1], dist: c[2], at: app.M.anchors[k === 'vEsc' ? 'escape' : 'balance'] }, reduced); } buildPanel(); poke();
+  const id = app.modelId, home = MODELS[id].home, c = (CLOSEUP[id] || {})[k]; if (k === 'vHome') { app.view(home, reduced); app.explodeGoal = 0; } else if (k === 'vBack') {
+    app.layers.case = 'hide'; if (id === 'auto') app.layers.rotor = 'hide';
+    app.view({ ...home, yaw: 8, pitch: 16 }, reduced);
+  } else if (k === 'vDial') { app.layers.dial = 'show'; app.view({ ...home, yaw: 180, pitch: 3 }, reduced); } else if (k === 'vSide') app.view({ ...home, yaw: 84, pitch: 6 }, reduced);
+  else if (c) { app.focus = null; app.layers.case = 'hide'; app.layers.cover = 'hide'; app.layers.bridge = 'hide'; if (id === 'auto') app.layers.rotor = 'hide'; if (id === 'pendulum') { app.layers.dial = 'hide'; app.layers.bridge = k === 'vEsc' ? 'ghost' : 'show'; } app.view({ yaw: c[0], pitch: c[1], dist: c[2], at: app.M.anchors[k === 'vEsc' ? 'escape' : 'balance'] }, reduced); } if (!presentation) buildPanel(); tune(); poke();
 }
 
 /* ---- readouts on the picture ---- */
 let readers = [];
-function buildRead() { const M = app.M, item = (label, f) => { const b = h('b'), paint = () => { const [t, bad] = f(); if (b.textContent !== t) b.textContent = t; b.classList.toggle('bad', !!bad); }; readers.push(paint); paint(); return h('div', {}, h('span', {}, label), b); }; readers = []; $('read').replaceChildren(item(tx(['Čas', 'Time']), () => [fmtClock(app.shown(), app.speed <= 60)]), item(T('rate'), () => app.S.running ? [fmtRate(app.S.rate), Math.abs(app.S.rate) > 90] : [T('stopped'), true]), item(T('amp'), () => [num(app.S.amp, M.esc.type === 'pendulum' ? 1 : 0) + '°', app.S.amp < M.amp.min * 1.15]), item(T('freq'), () => [num(M.bph) + '/h']), item(T('reserve'), () => { const v = app.wound() * M.power.hoursPerTurn; return [fmtHours(v), v < 2]; })); }
+function buildRead() { const M = app.M, item = (label, f) => { const b = h('b'), paint = () => { const [t, bad] = f(); if (b.textContent !== t) b.textContent = t; b.classList.toggle('bad', !!bad); }; readers.push(paint); paint(); return h('div', {}, h('span', {}, label), b); }; readers = []; $('read').replaceChildren(item(tx(['Čas', 'Time']), () => [fmtClock(app.shown(), app.speed <= 60)]), item(T('rate'), () => app.S.running ? [fmtRate(app.S.rate), Math.abs(app.S.rate) > 90] : [T('stopped'), true]), item(T('amp'), () => [num(app.S.amp, M.esc.type === 'pendulum' ? 1 : 0) + '°', app.S.amp < M.amp.min * 1.15]), item(T('freq'), () => [num(M.bph) + '/h']), item(T('reserve'), () => { const v = app.wound() * M.power.hoursPerTurn; return [fmtHours(v), v < 2]; })); attachMeter(); }
 
 /* ---- labels with leader lines; a small id picture tells what is really visible ---- */
 let marks = [], scanned = null, settling = false;
@@ -4234,12 +4661,13 @@ function paintLabels(dt, now) {
     const { px, about: { sw, sh } } = got, owner = new Map(); marks.forEach(m => { m.ids.forEach(i => owner.set(i, m)); m.n = m.sx = m.sy = 0; m.best = 1e9; const p = app.M.parts.find(q => q.info === m.k && q.label) || app.M.parts.find(q => q.info === m.k), l = M4.apply(p.home, p.label), e = app.explode * p.ex * (app.M.exScale || app.M.radius * .42), q = app.project([l[0], l[1], l[2] + e]); m.want = [q[0] / W * sw, (1 - q[1] / H) * sh]; });
     for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { const i = (y * sw + x) * 4, id = px[i] | px[i + 1] << 8; if (!id) continue; const m = owner.get(id); if (!m) continue; m.n++; const inside = x > 0 && y > 0 && x < sw - 1 && y < sh - 1 && px[i - 4] === px[i] && px[i + 4] === px[i] && px[i - sw * 4] === px[i] && px[i + sw * 4] === px[i], d = (x - m.want[0]) ** 2 + (y - m.want[1]) ** 2 + (inside ? 0 : 300); if (d < m.best) { m.best = d; m.sx = x; m.sy = y; } }
     /* Keep labels between the readout and the controls, including when either wraps to another row. */
-    const gap = small ? 26 : 29, read = $('read'), top = read.offsetTop + read.offsetHeight + 6;
+    const height = display.tv ? Math.ceil(parseFloat(getComputedStyle($('app')).fontSize) * .87 * 1.45) + 4 : 23;
+    const gap = height + (small ? 3 : 6), read = $('read'), top = read.offsetTop + read.offsetHeight + 6;
     const tools = $('bar').lastElementChild, card = $('card');
     const cardH = !card.hidden && getComputedStyle(card).position !== 'fixed' ? card.offsetHeight + 22 : 0;
     const toolsH = getComputedStyle(tools).position === 'absolute' ? tools.offsetHeight + 14 : 0;
     const bottom = [H - Math.max(12, cardH, tools.offsetWidth > W / 2 ? toolsH : 0), H - Math.max(12, toolsH)];
-    const rows = bottom.map(y => Math.max(0, Math.floor((y - top - 23) / gap) + 1));
+    const rows = bottom.map(y => Math.max(0, Math.floor((y - top - height) / gap) + 1));
     const vis = marks.filter(m => m.n > 7 && (!some || some.has(m.k))).sort((a, b) => b.n - a.n).slice(0, Math.min(small ? 8 : 18, rows[0] + rows[1]));
     for (const m of marks) {
       if (!vis.includes(m)) { if (m.on) hide(m); m.on = false; continue; }
@@ -4255,11 +4683,11 @@ function paintLabels(dt, now) {
       if (!l.length) return;
       l.sort((a, b) => a.goal[1] - b.goal[1]);
       let y = top;
-      for (const m of l) { m.y = Math.max(y, m.goal[1] - 11); y = m.y + gap; }
-      for (let i = l.length - 1, limit = bottom[side] - 23; i >= 0; i--) { l[i].y = Math.min(l[i].y, limit); limit = l[i].y - gap; }
+      for (const m of l) { m.y = Math.max(y, m.goal[1] - height / 2); y = m.y + gap; }
+      for (let i = l.length - 1, limit = bottom[side] - height; i >= 0; i--) { l[i].y = Math.min(l[i].y, limit); limit = l[i].y - gap; }
       const xs = l.map(m => m.goal[0]), edge = side ? Math.max(...xs, mid) + 190 : Math.min(...xs, mid) - 190;
       for (const m of l) {
-        m.w = m.b.offsetWidth; m.side = side;
+        m.w = m.b.offsetWidth; m.side = side; m.h = height;
         m.x = side ? Math.min(W - 10, small ? W : edge) - m.w : Math.max(10, small ? 0 : edge);
       }
     });
@@ -4276,7 +4704,7 @@ function paintLabels(dt, now) {
       if (Math.abs(da) + Math.abs(dp) > .05) settling = true;
       m.a[i] += da * k; m.p[i] += dp * k;
     }
-    m.ln.style.display = m.dt.style.display = ''; m.b.style.transform = `translate(${m.p[0].toFixed(1)}px,${m.p[1].toFixed(1)}px)`; const sx = m.side ? m.p[0] : m.p[0] + m.w; m.ln.setAttribute('x1', sx.toFixed(1)); m.ln.setAttribute('y1', (m.p[1] + 11.5).toFixed(1)); m.ln.setAttribute('x2', m.a[0].toFixed(1)); m.ln.setAttribute('y2', m.a[1].toFixed(1)); m.dt.setAttribute('cx', m.a[0].toFixed(1)); m.dt.setAttribute('cy', m.a[1].toFixed(1)); m.b.classList.toggle('on', app.selected === m.k); }
+    m.ln.style.display = m.dt.style.display = ''; m.b.style.transform = `translate(${m.p[0].toFixed(1)}px,${m.p[1].toFixed(1)}px)`; const sx = m.side ? m.p[0] : m.p[0] + m.w; m.ln.setAttribute('x1', sx.toFixed(1)); m.ln.setAttribute('y1', (m.p[1] + m.h / 2).toFixed(1)); m.ln.setAttribute('x2', m.a[0].toFixed(1)); m.ln.setAttribute('y2', m.a[1].toFixed(1)); m.dt.setAttribute('cx', m.a[0].toFixed(1)); m.dt.setAttribute('cy', m.a[1].toFixed(1)); m.b.classList.toggle('on', app.selected === m.k); }
 }
 const hide = m => { m.b.style.display = m.ln.style.display = m.dt.style.display = 'none'; m.p = null; };
 
@@ -4332,6 +4760,7 @@ function input() {
   };
   addEventListener('keydown', e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !ui.ready) return; const el = e.target, inField = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName), onButton = el.tagName === 'BUTTON' || el.tagName === 'SUMMARY'; const k = e.key;
+    if (displayKey(e, inField)) return;
     if (k === 'Escape') { if (!$('card').hidden) closeCard(); else if (hasHidden()) showAll(); return; } if (inField) return; if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); if (ui.tab !== 'guide') setTab('guide'); else goStep(ui.step + (k === 'PageDown' ? 1 : -1)); return; } const g = app.cam.g;
     if (k === ' ') { if (onButton) return; e.preventDefault(); togglePlay(); } else if (k === 'ArrowRight' && !e.shiftKey && el !== app.canvas) { e.preventDefault(); app.step(1, .9); paintBar(); } else if (el === app.canvas && /^Arrow/.test(k)) { e.preventDefault(); app.cam.soft = 9; if (k === 'ArrowLeft') g.yaw -= .14; if (k === 'ArrowRight') g.yaw += .14; if (k === 'ArrowUp') g.pitch = Math.min(1.52, g.pitch + .1); if (k === 'ArrowDown') g.pitch = Math.max(-1.52, g.pitch - .1); poke(); }
     else if (k === '+' || k === '=') zoom(.85, [c.clientWidth / 2, c.clientHeight / 2]); else if (k === '-') zoom(1.18, [c.clientWidth / 2, c.clientHeight / 2]); else if (/^[lcxr]$/i.test(k)) { const q = k.toLowerCase(); if (q === 'l') bar.labels.click(); if (q === 'c') bar.colors.click(); if (q === 'x') { app.explodeGoal = app.explodeGoal > .3 ? 0 : 1; paintBar(); poke(); } if (q === 'r') viewPreset('vHome'); } else if (/^[1-5]$/.test(k)) openModel(Object.keys(MODELS)[k - 1]);
@@ -4347,18 +4776,38 @@ function readHash() {
 function fail(e) { console.error(e); $('msg').hidden = false; $('msgText').textContent = T('nogl'); }
 const today = () => new Date().toDateString();
 function boot() {
-  const saved = store.get('lang'), want = saved || (navigator.language || 'cs'); lang = /^(cs|sk|0$)/i.test(want) ? 0 : 1; $('msgText').textContent = T('loading'); const pace = new Pace(LEVELS.map(l => l.cost)), flow = new Pace(FLOWS.map(l => l.cost), 2, SHARP), q = readHash(), id = q.id || store.get('model'), first = validModel(id) ? id : 'manual'; try { const s = JSON.parse(store.get('quality4')); pace.known = s.known || {}; flow.known = s.flow || {}; if (s.day !== today()) for (const p of [pace, flow]) for (const k in p.known) { delete p.known[k].wait; delete p.known[k].heavy; delete p.known[k].base; } /* once a day a finer picture gets another chance */ } catch { /* nothing stored */ } pace.start(first); flow.start(first); try { app = new Engine($('gl'), pace.level, flow.level); } catch (e) { return fail(e); } Object.assign(app, { pace, flow, gap: 16 });
-  let paintAt = 0, painted = null, traceAt = 0, clicks = 0, rem = 0, prev = 0, way = ''; const wait = (ms, k = 3) => Math.max(ms, app.gap * k); app.onBeat = tick;
+  const saved = store.get('lang'), want = saved || (navigator.language || 'cs'); lang = /^(cs|sk|0$)/i.test(want) ? 0 : 1; $('msgText').textContent = T('loading');
+  const priority = store.get('priority'), seconds = Number(store.get('interval'));
+  if (qualities.includes(priority)) display.quality = priority;
+  if (intervals.includes(seconds)) display.interval = seconds;
+  display.stats = store.get('stats') === '1';
+  const q = readHash(), id = q.id || store.get('model'), first = validModel(id) ? id : 'manual';
+  const initial = controllers(display.quality, first);
+  try { app = new Engine($('gl'), actualLevel(initial.pace), actualLevel(initial.flow)); } catch (e) { return fail(e); }
+  Object.assign(app, initial, { gap: 16 });
+  let paintAt = 0, painted = null, lastSecond = -1, traceAt = 0, clicks = 0, rem = 0, prev = 0, way = ''; const wait = (ms, k = 3) => Math.max(ms, app.gap * k); app.onBeat = tick;
   app.onFrame = dt => {
-    const S = app.S, now = performance.now(); fit(); if (S.setLeft && (!app.M.meshed || app.M.meshed(S))) { const d = Math.abs(S.setLeft) < .002 ? S.setLeft : S.setLeft * (1 - Math.exp(-dt * 6)); S.set += d; S.setLeft -= d; poke(); } if (app.M.id === 'alarm' && !app.M.onStrike) app.M.onStrike = ding;
+    const { S, pace, flow } = app, now = performance.now(); fit(); if (S.setLeft && (!app.M.meshed || app.M.meshed(S))) { const d = Math.abs(S.setLeft) < .002 ? S.setLeft : S.setLeft * (1 - Math.exp(-dt * 6)); S.set += d; S.setLeft -= d; poke(); } if (app.M.id === 'alarm' && !app.M.onStrike) app.M.onStrike = ding;
     { const r = app.M.keys.find(r => S[r.cmd] || S[r.goal] > S[r.value]), n = !r ? clicks : r.click ? Math.floor(r.click.passed(r.angle(S))) : Math.floor(S[r.value] * 14); if (n !== clicks) { const k = Math.abs(n - clicks), m = k > 12 ? 1 : k; clicks = n; if (audible()) for (let i = 1; i <= m; i++) click(3000, .018, .5, 4, due(now - (1 - i / m) * dt * 1000)); } } if (app.M.id === 'k1') { const n = Math.floor(S.E / 37.5); if (n !== rem) { rem = n; if (app.speed <= 20) { click(1700, .22, .3, 2); click(2600, .03, .5, 4); } } }
-    if (now - traceAt > wait(55)) { traceAt = now; traceTick(); } if (app.list !== painted && now - paintAt > wait(110)) { painted = app.list; paintAt = now; for (const f of watchers) f(); for (const f of readers) f(); paintBar(); } input.hover(now); paintLabels(dt, now);
+    if (!presentation && now - traceAt > wait(55)) { traceAt = now; traceTick(); }
+    /* Even when three frames take longer than a second, keep both clocks in sync. */
+    const second = Math.floor(app.shown());
+    if (app.list !== painted && (now - paintAt > wait(110) || app.speed <= 1 && second !== lastSecond && now - paintAt >= 110)) {
+      painted = app.list; paintAt = now; lastSecond = second;
+      if (!presentation) { for (const f of watchers) f(); paintBar(); }
+      for (const f of readers) f();
+    }
+    if (!presentation) { input.hover(now); paintLabels(dt, now); }
+    updateMeter(now);
     /* a slow device gets a simpler picture instead of a slide show */
     if (app.shift) tune(); if ((app.drawn || app.idle) && prev && !document.hidden) {
       const ms = now - prev, whole = app.R.state === 'whole', from = way; way = app.R.state; app.gap += (Math.min(ms, 1500) - app.gap) * .2;
-      if (!whole && from !== way && flow.fresh && flow.level < pace.level - 2) { flow.fresh = false; flow.level = app.R.flow = pace.level - 2; poke(); } /* first guess from what turning the clock took */
+      if (display.quality === 'detail') { /* fixed at the finest level */ }
+      else if (!whole && from !== way && flow.fresh && actualLevel(flow) < actualLevel(pace) - 2) {
+        flow.fresh = false; app.R.flow = actualLevel(pace) - 2; flow.level = app.R.flow - flow.offset; poke();
+      } /* first guess from what turning the clock took */
       /* the sharp picture of the parts at rest is prepared on the side, that is not counted */
-      else { const own = from === way && !(app.R.asking && !whole && ms < 250) /* right after the view has changed it does not know yet what can be left out */ ? app.R.took(ms) : null; if (own !== null && (whole ? pace : flow).feed(whole && !app.shift ? Math.max(16, own - 30) : own, app.idle ? 0 : app.R.spent || 1e3, app.toil)) { app.R.level = pace.level; app.R.flow = flow.level; store.set('quality4', JSON.stringify({ day: today(), known: pace.known, flow: flow.known })); poke(); } }
+      else { const own = from === way && !(app.R.asking && !whole && ms < 250) /* right after the view has changed it does not know yet what can be left out */ ? app.R.took(ms) : null; if (own !== null && (whole ? pace : flow).feed(whole && !app.shift ? Math.max(16, own - 30) : own, app.idle ? 0 : app.R.spent || 1e3, app.toil)) { app.R.level = actualLevel(pace); app.R.flow = actualLevel(flow); saveLevels(); poke(); } }
     }
     prev = app.drawn || app.idle ? now : 0; beatClock.usual = app.gap / 1000;
   };
@@ -4367,10 +4816,26 @@ function boot() {
   if (ui.compact.addEventListener) ui.compact.addEventListener('change', layout); else ui.compact.addListener(layout);
   $('bLang').onclick = () => { lang = lang ? 0 : 1; store.set('lang', lang ? 'en' : 'cs'); if (!ui.ready) { $('msgText').textContent = T('loading'); return; } const k = app.selected; bar.wasP = null; buildAll(); if (k) { app.selected = k; card(k); } if (app.hover) $('tip').textContent = tx(INFO[app.M.parts[app.hover - 1].info][0]); }; $('bSound').onclick = () => { ui.sound = !ui.sound; if (ui.sound && !audio()) ui.sound = false; paintSound(); };
   app.canvas.addEventListener('webglcontextlost', e => {
-    e.preventDefault(); app.lost = true; if (performance.now() < 3e4) { /* right after the start: probably too much for the memory of this device, next time it begins with less */ for (const [p, l] of [[pace, LEVELS], [flow, FLOWS]]) p.known[p.id] = { level: Math.min(p.level + 3, l.length - 1), wait: 6e5 }; store.set('quality4', JSON.stringify({ day: today(), known: pace.known, flow: flow.known })); }
+    e.preventDefault(); app.lost = true;
+    if (display.quality === 'detail') store.set('priority', 'smooth');
+    else if (performance.now() < 3e4) {
+      for (const p of [app.pace, app.flow]) p.known[p.id] = { level: Math.min(p.level + 3, p.costs.length - 1), wait: 6e5 };
+      saveLevels();
+    }
     $('msg').hidden = false; $('msgText').textContent = T('loading'); }); app.canvas.addEventListener('webglcontextrestored', () => location.reload()); input();
-  addEventListener('hashchange', () => { const q = readHash(); if (!q.id) return; if (q.id !== app.modelId || pendingModel) openModel(q.id, q.step, q.tab); else if (q.tab !== 'guide') setTab(q.tab); else if (ui.tab !== 'guide' || q.step !== ui.step) goStep(q.step); });
-  openModel(first, q.step, q.tab); document.addEventListener('visibilitychange', () => { app.last = null; prev = 0; }); /* toil: ms that the page has to do for a picture, together with what the browser does right after it */ const after = new MessageChannel(); after.port1.onmessage = e => { app.toil = performance.now() - e.data; }; const loop = t => { requestAnimationFrame(loop); if (app.lost) return; const start = performance.now(); if (app.frame(t)) after.port2.postMessage(start); }; requestAnimationFrame(loop);
+  addEventListener('hashchange', () => { const q = readHash(); if (!q.id) return; if (presentation) stopPresentation(); if (q.id !== app.modelId || pendingModel) openModel(q.id, q.step, q.tab); else if (q.tab !== 'guide') setTab(q.tab); else if (ui.tab !== 'guide' || q.step !== ui.step) goStep(q.step); });
+  $('display').addEventListener('click', e => {
+    if (e.target !== $('display')) return;
+    const r = e.target.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('displayClose').click();
+  });
+  openModel(first, q.step, q.tab);
+  document.addEventListener('visibilitychange', () => {
+    app.last = null; prev = 0; resetMeter();
+    if (document.hidden) holdSlide();
+    scheduleSlide();
+  });
+  /* toil: ms that the page has to do for a picture, together with what the browser does right after it */ const after = new MessageChannel(); after.port1.onmessage = e => { app.toil = performance.now() - e.data; }; const loop = t => { requestAnimationFrame(loop); if (app.lost) return; const start = performance.now(); if (app.frame(t)) after.port2.postMessage(start); }; requestAnimationFrame(loop);
 }
 boot();
 </script>
