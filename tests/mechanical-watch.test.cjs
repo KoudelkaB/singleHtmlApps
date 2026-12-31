@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { readHtml, scripts } = require('./helpers/html-app.cjs');
+const { readHtml, scripts, documentFor } = require('./helpers/html-app.cjs');
 const { glsl } = require('./helpers/glsl.cjs');
 const FILE = 'MechanicalWatch.html';
 
@@ -11,7 +11,7 @@ const pen = new Proxy({}, { get: (t, k) => /^create.*Gradient$/.test(String(k)) 
 const scope = vm.createContext({ console, performance, document: { createElement: () => ({ getContext: () => pen }) }, window: {} });
 const source = scripts(FILE).join('\n').replace(/\nboot\(\);\s*$/, '\n');
 /* wrapped in a function: global look-ups in a vm context are slow */
-vm.runInContext('(() => {' + source + `;globalThis.X = { slidingBridle, axes, DUSK, FS_OUT, FS_LAY, FINEST, FS_RING, VS_RING, FS_BAKE, FS_BLOOM, FS_SPAN, FS_HOLD, VS_TRAIL, FS_TRAIL, tabled, WIDE, TIMES, slabs, gaps, parted, joined, bared, filled, without, ring, veil, meet, ready: a => { ui.ready = a; }, MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, swingOf, oscToPhase, SPEEDS, nearSpeed, Pace, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, FS_FLAT, mark, pieces, crop, flowId, tune, due, beatClock, swift, spun, spunTeeth, stays, spread, radical, gist, input, FS_MAIN, FS_HIDE, MAT, FIN, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
+vm.runInContext('(() => {' + source + `;globalThis.X = { slidingBridle, axes, DUSK, FS_OUT, FS_LAY, FINEST, FS_RING, VS_RING, FS_BAKE, FS_BLOOM, FS_SPAN, FS_HOLD, VS_TRAIL, FS_TRAIL, tabled, WIDE, TIMES, slabs, gaps, parted, joined, bared, filled, without, ring, veil, meet, ready: a => { ui.ready = a; }, MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, swingOf, oscToPhase, SPEEDS, nearSpeed, Pace, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, FS_FLAT, mark, pieces, crop, flowId, tune, readHash, hidePart, select, hasHidden, showAll, due, beatClock, swift, spun, spunTeeth, stays, spread, radical, gist, input, FS_MAIN, FS_HIDE, MAT, FIN, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
 const { X } = scope, { M4, TAU } = X, IDS = Object.keys(X.MODELS);
 const surface = { texture: () => null, upload: () => ({}), refill() {} };
 const built = {};
@@ -968,6 +968,35 @@ function loaded(id) {
 }
 const watch = (e, seconds, dt = 1 / 60) => { const o = []; for (let t = 0; t < seconds; t += dt) { e.simulate(dt); o.push(e.items(dt)); } return o; };
 
+test('links tolerate a broken escape and accept only names of actual models', () => {
+  try {
+    for (const hash of ['#%/1', '#constructor/1', '#__proto__/lab', '#']) {
+      scope.location = { hash }; assert.equal(X.readHash().id, null);
+    }
+    scope.location = { hash: '#%6b1/4' }; assert.deepEqual({ ...X.readHash() }, { id: 'k1', step: 3, tab: 'guide' });
+    scope.location = { hash: '#auto/lab' }; assert.equal(X.readHash().tab, 'lab');
+  } finally { delete scope.location; }
+});
+
+test('selecting a hidden group restores every member and show all restores layers', () => {
+  const e = loaded('manual'), parts = e.M.parts.filter(p => p.info === 'jewel'), doc = documentFor(FILE), old = scope.document;
+  const make = doc.createElement;
+  doc.createElement = tag => {
+    const node = make(tag), append = node.append.bind(node);
+    node.append = (...kids) => append(...kids.map(k => typeof k === 'string' ? doc.createTextNode(k) : k));
+    return node;
+  };
+  assert.ok(parts.length > 1);
+  try {
+    scope.document = doc; X.use(e); e.focus = new Set(['jewel']); X.select('jewel');
+    assert.equal(doc.getElementById('card').children.at(-1).getAttribute('aria-label'), 'Zavřít');
+    X.hidePart('jewel'); assert.equal(e.focus, null);
+    assert.ok(parts.every(p => e.targetAlpha(p) === 0)); assert.ok(X.hasHidden());
+    X.select('jewel'); assert.ok(parts.every(p => e.targetAlpha(p) === 1)); assert.ok(!X.hasHidden());
+    e.layers.dial = 'hide'; assert.ok(X.hasHidden()); X.showAll(); assert.ok(!X.hasHidden());
+  } finally { X.use(null); scope.document = old; }
+});
+
 /* ---- the shaders themselves, run in node (see helpers/glsl.cjs) ---- */
 const RINGS = glsl(X.FS_RING('ring')), MIXED = glsl(X.FS_RING('mixed')), BARE = glsl(X.FS_RING('bare')), BAKE = glsl(X.FS_BAKE), WALLS = glsl(X.VS_RING('ring'));
 const less = (a, b) => a.map((x, i) => x - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], along = (a, b, t) => a.map((x, i) => x + b[i] * t);
@@ -1506,6 +1535,44 @@ test('the part nearest to the lamp is found, no shadow edge is wider than the hi
 /* a stand-in for the graphics interface: every number is 1, `on`: what is to be watched */
 const card = (on = {}) => new Proxy(on, { get: (t, k) => k in t ? t[k] : /^[A-Z][A-Z0-9_]+$/.test(String(k)) ? 1 : () => {} });
 
+test('short indices save room without using the primitive restart value or shifting a range', () => {
+  const draws = [], indices = [], gl = card({ ELEMENT_ARRAY_BUFFER: 2, UNSIGNED_SHORT: 3, UNSIGNED_INT: 4,
+    bufferData: (k, a) => { if (k === 2) indices.push(a); }, drawElements: (mode, ...rest) => draws.push(rest) });
+  const r = Object.assign(Object.create(X.Renderer.prototype), { gl });
+  for (const n of [65535, 65536]) {
+    const m = r.upload(new Float32Array(8 * n), [0, 1, 2, 1, 2, n - 1]);
+    r.faces(m); r.faces({ ...m, ranges: [[3, 3]] });
+    assert.equal(indices.at(-1)[5], n - 1);
+  }
+  assert.deepEqual(indices.map(i => i.BYTES_PER_ELEMENT), [2, 4]);
+  assert.deepEqual(draws, [[6, 3, 0], [3, 3, 6], [6, 4, 0], [3, 4, 12]]);
+});
+
+test('render sizes respect device limits and multisampling uses a common format', () => {
+  const allocations = [], gl = card({
+    RGBA8: 8, RGBA16F: 16, R8: 1, DEPTH_COMPONENT24: 24,
+    getInternalformatParameter: (_, format) => ({ 1: [2], 8: [4, 2], 16: [4], 24: [4, 2] })[format],
+    MAX_VIEWPORT_DIMS: 11, MAX_RENDERBUFFER_SIZE: 12, getParameter: k => k === 11 ? [8192, 4096] : k === 12 ? 2048 : 8192,
+    getExtension: k => k === 'EXT_color_buffer_float', createFramebuffer: () => ({}),
+    renderbufferStorageMultisample: (_, n) => allocations.push(n)
+  });
+  const canvas = { getContext: () => gl, clientWidth: 3840, clientHeight: 2160 };
+  class Display extends X.Renderer { envInit() {} }
+  const r = new Display(canvas);
+  assert.deepEqual([...r.room(1)], [2048, 1152]);
+  assert.equal(r.samples('test', 64, 64, 4, { key: true }), null, 'no common sample count for HDR and R8');
+  assert.ok(r.samples('test', 64, 64, 4, { key: true, hdr: false }));
+  assert.deepEqual(allocations, [2, 2, 2]);
+});
+
+test('a veil never reads a render target left bound by the previous pass', () => {
+  const bound = [], r = Object.assign(Object.create(X.Renderer.prototype), {
+    gl: card(), white: 'empty', eyed: () => [0, 0, 1], bind: (unit, tex) => bound.push([unit, tex])
+  });
+  for (const known of ['map', null]) r.ringed({ uKnown: 1 }, { m: M4.id(), veil: { known } });
+  assert.deepEqual(bound, [[7, 'map'], [7, 'empty']]);
+});
+
 test('a fast graphics program for one kind of surface is made on the side and used only when it is ready', () => {
   const done = new Set(), begun = [], gl = card({ getProgramParameter: (p, k) => k !== 'READY' || done.has(p), isContextLost: () => false }), main = { p: 'main' }, lite = { p: 'lite' };
   const card1 = (o = {}) => Object.assign(Object.create(X.Renderer.prototype), { gl, P: { main, lite }, own: new Map(), aside: { COMPLETION_STATUS_KHR: 'READY' }, making: null, made: -1e9, spent: 12, link: (v, f) => { const p = { f }; begun.push(p); return p; }, prog: (v, f, p) => ({ p, u: {} }) }, o), r = card1();
@@ -1570,6 +1637,10 @@ test('which part is under the pointer is asked without waiting for the graphics 
 test('under a pointer that rests a part stays chosen while the teeth of a wheel pass by', () => {
   const on = {}, make = () => new Proxy({ style: {}, clientWidth: 900, clientHeight: 600, offsetWidth: 80, getBoundingClientRect: () => ({ left: 0, top: 0 }), classList: { add() {}, remove() {}, toggle() {} }, addEventListener: (n, f) => { on[n] = f; } }, { get: (t, k) => k in t ? t[k] : () => {} }), all = {}, names = Object.keys(X.INFO), app = { canvas: make(), M: { parts: names.slice(0, 3).map((info, i) => ({ n: i + 1, info })) }, hover: 0, list: [], gap: 16, dirty: 0, cam: { g: {} }, R: { point: (l, x, y, about) => { asked = { ...about, x, y }; }, pointed: () => { const a = asked; asked = null; return a && { id: under, ...a }; }, found: () => null, seek() {} } }; let asked = null, under = 1, t = 1000;
   Object.assign(scope, { addEventListener() {} }); scope.document.getElementById = id => all[id] ||= make(); X.use(app); try { X.input(); const move = (x, y) => on.pointermove({ clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse' }), wait = (ms, f = () => {}) => { let n = 0, was = app.hover; for (const end = t + ms; t < end; t += 16) { f(); X.input.hover(t); if (app.hover !== was) n++; was = app.hover; } return n; };
+    app.calm = 1; move(100, 100); wait(200); assert.equal(app.hover, 1);
+    const point = app.R.point; app.R.point = () => assert.fail('an unchanged, paused view needs no more picking');
+    wait(500); app.R.point = point; under = 2; move(150, 100); wait(200); assert.equal(app.hover, 2);
+    app.calm = 0; under = 1;
     move(100, 100); wait(200); assert.equal(app.hover, 1); assert.equal(wait(3000, () => { under = t % 250 < 125 ? 1 : 2; }), 0, 'a wheel and the plate behind it by turns'); assert.equal(app.hover, 1);
     under = 2; assert.equal(wait(120), 0); assert.equal(wait(500), 1, 'when it has gone the other one is chosen'); assert.equal(app.hover, 2); under = 3; move(140, 100); assert.equal(wait(160), 1, 'a pointer that moves is followed at once'); assert.equal(app.hover, 3); under = 0; move(200, 100); wait(160); assert.equal(app.hover, 0); on.pointerleave({}); wait(200, () => { under = 1; }); assert.equal(app.hover, 0, 'the pointer has left the picture');
   } finally { X.use(null); }
@@ -1796,6 +1867,11 @@ test('a moving part is drawn only where it can be seen, for what hides it elsewh
   Object.assign(r, { gl: card(), still, flow: 0, gap: 16, hdr: true, w: 1600, h: 1000, size: {}, fbo: {}, tex: {}, top: {}, P: {}, lids: [], rooms: new Map(), racing: () => [], join: done, clip: b => log.push(b), part: i => log.push(i.id) }); for (const k of ['answers', 'postInit', 'ask', 'spans', 'surface', 'glow', 'shine', 'shadow', 'samples', 'fresh', 'shapes', 'shade', 'each', 'take', 'veil', 'full', 'dim', 'outline', 'bind', 'target', 'sum', 'plan', 'occlusion', 'lay', 'trail']) r[k] = done;
   const see = [.45, .45, .55, .55]; still.known.set('square', { view: see, fall: null }); still.known.set('gone', { view: null, fall: null }); let turn = 0; const step = () => { log.length = 0; turn += .1; r.added([item('square', 0, { m: M4.pose(0, 0, 0, turn) }), item('gone', 0, { m: M4.pose(0, 0, 0, turn) }), item('free', 0, { m: M4.pose(0, 0, 0, turn) })], [], CAM, { bg0: [0, 0, 0], bg1: [0, 0, 0] }); return log.slice(); }; step(); const l = step(), before = id => l[l.indexOf(id) - 1];
   assert.ok(l.includes('square') && l.includes('free')); assert.ok(!l.includes('gone'), 'what is hidden altogether is left out'); assert.ok(before('square').every((x, i) => i < 2 ? x >= see[i] - 1e-9 : x <= see[i] + 1e-9), `${before('square')}`); assert.ok(before('free')[2] - before('free')[0] > .15, 'one of which nothing is known everywhere');
+  r.samples = () => ({ f: 'multisample' }); r.gl.clear = () => log.push('clear');
+  const seq = step(), clipped = seq[seq.indexOf('clear') - 1];
+  assert.ok(Array.isArray(clipped) && clipped[2] - clipped[0] < 1, 'a partial resolve also clears only the updated area');
+  r.flow = X.SHARP; r.racing = () => assert.fail('expensive motion trails on the lowest native preset');
+  assert.ok(step().includes('free'));
 });
 
 test('what shines at rest glows only as far as no moving part keeps the lamp from it', () => {

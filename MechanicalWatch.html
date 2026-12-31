@@ -18,7 +18,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 /* header */
 header{grid-area:head;display:flex;align-items:center;gap:20px;padding:0 max(16px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));height:58px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
 h1{font:600 20px/1.1 var(--serif);margin:0;white-space:nowrap}
-#models{display:flex;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;flex:1}
+#models{position:relative;display:flex;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none;flex:1}
 #models::-webkit-scrollbar{display:none}
 #models button{padding:7px 13px;border-radius:8px;color:var(--dim);white-space:nowrap;font-size:14.5px;flex:none}
 #models button:hover{color:var(--ink);background:var(--raise)}
@@ -36,7 +36,8 @@ h1{font:600 20px/1.1 var(--serif);margin:0;white-space:nowrap}
 #labels svg{position:absolute;inset:0;width:100%;height:100%}
 #labels line{stroke:rgba(233,236,239,.5);stroke-width:1}
 #labels circle{fill:#fff;stroke:rgba(0,0,0,.55);stroke-width:1}
-#labels button{position:absolute;left:0;top:0;pointer-events:auto;font-size:13px;line-height:22px;height:23px;padding:0 9px;border-radius:12px;background:rgba(13,18,24,.8);border:1px solid rgba(255,255,255,.17);white-space:nowrap;will-change:transform}
+#labels button{position:absolute;left:0;top:0;pointer-events:auto;font-size:13px;line-height:22px;height:23px;padding:0 9px;border-radius:12px;background:rgba(13,18,24,.8);border:1px solid rgba(255,255,255,.17);white-space:nowrap;max-width:calc(50% - 14px);overflow:hidden;text-overflow:ellipsis;will-change:transform}
+#labels:not([hidden])~#hint{display:none}
 #labels button:hover,#labels button.on{background:var(--brass);color:#1a1408;border-color:var(--brass)}
 #read{position:absolute;left:14px;top:12px;display:flex;flex-wrap:wrap;gap:3px 16px;pointer-events:none;font-variant-numeric:tabular-nums;max-width:calc(100% - 28px);background:rgba(13,18,24,.7);border-radius:9px;padding:5px 12px}
 #read div{display:flex;gap:7px;align-items:baseline;font-size:14px}
@@ -139,13 +140,27 @@ summary{cursor:pointer;color:var(--ink);font-size:14px}
  #panel{border-left:0;border-top:1px solid var(--line)}#bar{position:relative;padding:6px 10px;gap:6px 9px;flex-wrap:nowrap}#bar .play{width:38px;height:38px}#bar label{flex:1;min-width:0;gap:7px;font-size:13px}#bar output{min-width:78px}#bar input[type=range]{width:auto;flex:1;min-width:46px}
  #bar .grp:last-child{position:absolute;right:8px;bottom:calc(100% + 8px);flex-direction:column;align-items:flex-end;gap:6px;z-index:2}#bar .grp:last-child .icon{background:rgba(13,18,24,.78);width:40px;height:40px}#bar .grp:last-child .icon[aria-pressed=true]{background:#4d3f22}#bar select{width:94px;background:rgba(13,18,24,.78)}
  #body{padding:14px 16px 18px}#body h2{font-size:22px}#nav{padding:9px 16px calc(9px + env(safe-area-inset-bottom))}#tabs button{padding:9px 6px 8px}.text{font-size:15px;margin-bottom:12px}.steps{margin-bottom:10px}
- #read{left:8px;top:8px;gap:1px 11px;padding:4px 9px}#read div{font-size:13px;gap:5px}#read span{font-size:11.5px}#read div:first-child span,#read div:nth-child(4){display:none}#legend{top:auto;bottom:8px;left:8px;right:100px;font-size:11.5px;display:flex;flex-wrap:wrap;gap:1px 11px;padding:6px 9px}#legend[hidden]{display:none}#legend div{flex-direction:row-reverse;gap:5px}#legend .dot{width:9px;height:9px}
- #card{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:52vh;border-radius:14px 14px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));z-index:9;background:#1b232c;box-shadow:0 -10px 30px rgba(0,0,0,.5)}#labels button{font-size:12px;padding:0 7px}#hint{font-size:12.5px;left:8px;right:100px;width:auto;max-width:none;transform:none;bottom:8px;text-align:left}#legend:not([hidden])~#hint{bottom:auto;top:44px;right:8px}
+ #read{left:8px;top:8px;gap:1px 11px;padding:4px 9px}#read div{font-size:13px;gap:5px}#read span{font-size:11.5px}#read div:first-child span,#read div:nth-child(4){display:none}
+ #card{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:52vh;border-radius:14px 14px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));z-index:9;background:#1b232c;box-shadow:0 -10px 30px rgba(0,0,0,.5)}#labels button{font-size:12px;padding:0 7px}#hint{font-size:12.5px;left:8px;right:100px;width:auto;max-width:none;transform:none;bottom:8px;text-align:left}
 }
 @media (max-width:820px) and (min-height:1000px){#app{grid-template-rows:auto minmax(0,60fr) auto minmax(0,40fr)}}
-@media (max-width:950px) and (max-height:520px){#app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 320px;grid-template-areas:"head head" "stage panel" "bar panel"}header{flex-wrap:nowrap;height:46px;padding:0 10px}h1{flex:none}#models{order:0;flex:1;margin:0}#card{position:absolute;left:8px;bottom:8px;right:auto;width:320px;border-radius:12px;padding:12px 14px;max-height:calc(100% - 16px)}
+@media (min-width:600px) and (max-width:950px) and (max-height:520px){#app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 320px;grid-template-areas:"head head" "stage panel" "bar panel"}header{flex-wrap:nowrap;height:46px;padding:0 10px}h1{flex:none}#models{order:0;flex:1;margin:0}#card{position:absolute;left:8px;bottom:8px;right:auto;width:320px;max-width:calc(100% - 16px);border-radius:12px;padding:12px 14px;max-height:calc(100% - 16px)}
  #read{left:8px;top:8px;gap:1px 11px;padding:4px 9px}#read div{font-size:13px}#read div:first-child span,#read div:nth-child(4){display:none}#bar{position:relative;padding:5px 10px;gap:6px 9px;flex-wrap:nowrap}#bar .play{width:36px;height:36px}#bar label{flex:1;min-width:0}#bar output{min-width:78px}#bar input[type=range]{width:auto;flex:1;min-width:46px}#bar .grp:last-child{position:absolute;right:8px;bottom:calc(100% + 6px);z-index:2;gap:5px}#bar .grp:last-child .icon,#bar select{background:rgba(13,18,24,.78)}#bar .grp:last-child .icon[aria-pressed=true]{background:#4d3f22}
- #legend{top:auto;bottom:8px;left:8px;right:200px;font-size:11.5px;display:flex;flex-wrap:wrap;gap:0 10px;padding:4px 9px}#legend[hidden]{display:none}#legend div{flex-direction:row-reverse;gap:5px}#hint{left:8px;right:200px;bottom:8px;width:auto;max-width:none;transform:none;text-align:left;font-size:12.5px}#legend:not([hidden])~#hint{bottom:auto;top:42px;right:8px}#panel{border-top:0;border-left:1px solid var(--line)}}
+ #bar .grp:last-child{flex-direction:row}#hint{display:none}#panel{border-top:0;border-left:1px solid var(--line)}}
+/* Leave room for labels on the model by putting the legend next to the explanation. */
+#body #legend{position:static;display:flex;flex-wrap:wrap;gap:3px 14px;padding:8px 10px;font-size:12.5px;margin:0 0 14px}
+#body #legend div{flex-direction:row-reverse;gap:5px}
+#body #legend .dot{width:9px;height:9px}
+@media (min-width:821px) and (max-width:1020px) and (min-height:521px){
+ #bar{gap:7px;padding:6px 9px}#bar label{flex:1;min-width:0}
+}
+@media (max-width:450px),(max-width:770px) and (max-height:520px),(min-width:821px) and (max-width:1020px) and (min-height:521px){
+ #bar label{flex-direction:column;gap:0;font-size:12px}
+ #bar label input[type=range]{width:100%;order:1;flex:none;min-width:0}
+ #bar output{min-width:0}
+}
+@media (max-width:820px) and (max-height:680px){#hint{display:none}}
+@media (max-width:370px){#read{gap:1px 8px;padding:4px 6px}#read div{font-size:12px}#read div:nth-child(3){display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -177,7 +192,6 @@ summary{cursor:pointer;color:var(--ink);font-size:14px}
   </aside>
 </div>
 <script>
-'use strict';
 'use strict';
 /* ============================================================================
    CORE - pure maths, geometry and escapement kinematics (no DOM, no WebGL).
@@ -1564,11 +1578,14 @@ const FLOWS = [
   { cost: 1, out: 1, move: 1, thin: 1, fine: true, samples: 4, still: 4096, shadow: 2048, taps: 6, edge: 10, post: true },
   { cost: .78, out: 1, move: .85, thin: .5, fine: true, samples: 4, still: 4096, shadow: 2048, taps: 6, edge: 8, post: true },
   { cost: .64, out: 1, move: .7, thin: .5, fine: false, samples: 4, still: 4096, shadow: 1536, taps: 4, edge: 8, post: true },
-  { cost: .45, out: 1, move: .55, thin: .35, fine: false, samples: 4, still: 4096, shadow: 1536, taps: 4, edge: 6, post: false },
-  { cost: .36, out: 1, move: .45, thin: .3, fine: false, samples: 4, still: 2048, shadow: 1024, taps: 1, edge: 6, post: false },
-  { cost: .26, out: .75, move: .55, thin: .35, fine: false, samples: 4, still: 2048, shadow: 1024, taps: 1, edge: 4, post: false },
-  { cost: .17, out: .5, move: .7, thin: .5, fine: false, samples: 4, still: 1024, shadow: 512, taps: 1, edge: 4, post: false },
-  { cost: .1, out: .34, move: .8, thin: .5, fine: false, samples: 0, still: 1024, shadow: 512, taps: 1, edge: 4, post: false }
+  /* Avoid partial MSAA resolves at low resolution, which can lose the WebGL context on software renderers.
+     Keep the still layer smooth and give moving parts more pixels. Below this level also skip the multiple
+     exposures of the balance. Fast-forwarded wheels still use their analytical motion blur. */
+  { cost: .45, out: 1, move: .9, thin: .55, fine: false, samples: 0, still: 4096, shadow: 1536, taps: 4, edge: 6, post: false },
+  { cost: .36, out: 1, move: .8, thin: .45, fine: false, samples: 0, trails: false, still: 2048, shadow: 1024, taps: 1, edge: 6, post: false },
+  { cost: .26, out: .75, move: .8, thin: .5, fine: false, samples: 0, trails: false, still: 2048, shadow: 1024, taps: 1, edge: 4, post: false },
+  { cost: .17, out: .5, move: .9, thin: .5, fine: false, samples: 0, trails: false, still: 1024, shadow: 512, taps: 1, edge: 4, post: false },
+  { cost: .1, out: .34, move: .8, thin: .5, fine: false, samples: 0, trails: false, still: 1024, shadow: 512, taps: 1, edge: 4, post: false }
 ];
 const SHARP = FLOWS.filter(l => l.out === 1).length - 1; /* up to here only what moves loses resolution */
 const FINEST = { samples: 4, shadow: 2048, taps: 16, passes: 16 };
@@ -1605,9 +1622,15 @@ const singly = items => items.flatMap(i => i.copies ? i.every() : [i]);
 class Renderer {
   constructor(canvas, level = 0, flow = 0) {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-    if (!gl) throw new Error('webgl2'); this.canvas = canvas; this.float = !!gl.getExtension('EXT_color_buffer_float'); this.hdr = this.float || !!gl.getExtension('EXT_color_buffer_half_float'); /* asked once at the start: later the answer would have to wait until everything ordered before is drawn */ this.most = {}; for (const f of [gl.RGBA8, ...(this.hdr ? [gl.RGBA16F] : [])]) this.most[f] = (gl.getInternalformatParameter(gl.RENDERBUFFER, f, gl.SAMPLES) || [0])[0] || 0;
+    if (!gl) throw new Error('webgl2'); this.canvas = canvas; this.float = !!gl.getExtension('EXT_color_buffer_float'); this.hdr = this.float || !!gl.getExtension('EXT_color_buffer_half_float'); /* asked once at the start: later the answer would have to wait until everything ordered before is drawn */ const counts = f => Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, f, gl.SAMPLES) || []);
+    /* All attachments must use the same sample count. Some devices support fewer for depth or the R8 light mask. */
+    const depth = counts(gl.DEPTH_COMPONENT24), mask = counts(gl.R8); this.supported = {};
+    for (const f of [gl.RGBA8, ...(this.hdr ? [gl.RGBA16F] : [])]) {
+      const both = counts(f).filter(n => n > 1 && depth.includes(n)); this.supported[f] = [both, both.filter(n => mask.includes(n))];
+    }
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic'); this.scale = 1; this.level = level; this.flow = flow; this.w = this.h = 0; this.fbo = {}; this.tex = {}; this.size = {}; this.top = {}; this.casts = {}; this.ms = {}; this.time = 0; this.rooms = new Map(); this.reads = {};
     /* shadow maps are also read as plain depth, always from the units 12 and 13 */ const plain = gl.createSampler(); for (const [k, x] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(plain, k, x); gl.bindSampler(12, plain); gl.bindSampler(13, plain); this.big = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    this.limit = Math.min(this.big, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
     /* a program is compiled when it is needed for the first time: a slow device never waits for the ones it does not use */
     this.P = {}; this.early = {}; this.frames = 0; this.newest = -9; const src = this.src = { main: () => [VS_MAIN, FS_MAIN(false)], lite: () => [VS_MAIN, FS_MAIN(true)], past: () => [VS_MAIN, FS_MAIN(true, undefined, true)], ...Object.fromEntries(['ring', 'bare', 'mixed', 'skin'].map(k => [k, () => [VS_RING(k), FS_RING(k)]])), bake: () => [VS_FULL, FS_BAKE], flat: () => [VS_FLAT, FS_FLAT], far: () => [VS_FULL, FS_FAR], span: () => [VS_FULL, FS_SPAN], lit: () => [VS_MAIN, FS_LIT], cube: () => [VS_FULL, FS_CUBE], z: () => [VS_FULL, FS_Z], ao: () => [VS_FULL, FS_AO], blur: () => [VS_FULL, FS_BLUR(false)], even: () => [VS_FULL, FS_BLUR(true)], cast: () => [VS_FULL, FS_CAST], bloom: () => [VS_FULL, FS_BLOOM], out: () => [VS_FULL, FS_OUT], last: () => [VS_FULL, FS_LAST], show: () => [VS_FULL, FS_SHOW], trail: () => [VS_TRAIL, FS_TRAIL], near: () => [VS_TRAIL, FS_NONE], hold: () => [VS_FULL, FS_HOLD], hide: () => [VS_MAIN, FS_HIDE], lay: () => [VS_LAY, FS_LAY] };
     for (const k in src) Object.defineProperty(this.P, k, { configurable: true, get: () => { this.newest = this.frames; const p = this.prog(...src[k](), this.early[k]); Object.defineProperty(this.P, k, { value: p }); return p; } });
@@ -1617,7 +1640,7 @@ class Renderer {
   }
   link(v, f, look) { const gl = this.gl, p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (look && !gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); return p; }
   prog(v, f, p = this.link(v, f, true)) {
-    const gl = this.gl; if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } return { p, u };
+    const gl = this.gl; if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } return { p, u };
   }
   texture(src, w, h, o = {}) {
     const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !!o.flip);
@@ -1640,7 +1663,9 @@ class Renderer {
   pickInit() { const gl = this.gl; this.target('pick', 1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST); const d = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, 1, 1); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); }
   upload(v, i, dynamic) {
     const gl = this.gl, m = { vao: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer(), count: i.length }; gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bufferData(gl.ARRAY_BUFFER, v instanceof Float32Array ? v : new Float32Array(v), dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, i instanceof Uint32Array ? i : new Uint32Array(i), gl.STATIC_DRAW); for (const [l, n, o] of [[0, 3, 0], [1, 3, 12], [2, 2, 24]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, o); } gl.bindVertexArray(null); return m;
+    /* WebGL 2 reserves the largest index for primitive restart. */
+    const Index = v.length / 8 <= 65535 ? Uint16Array : Uint32Array; m.bytes = Index.BYTES_PER_ELEMENT;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, i instanceof Index ? i : new Index(i), gl.STATIC_DRAW); for (const [l, n, o] of [[0, 3, 0], [1, 3, 12], [2, 2, 24]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, o); } gl.bindVertexArray(null); return m;
   }
   /* table for veils, two numbers in every place, repeated round the axis */
   table(data, w, h, old) { const gl = this.gl, t = old || gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 2); this.last = null; gl.bindTexture(gl.TEXTURE_2D, t); if (old) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.FLOAT, data); return t; } gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data); for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x); return t; }
@@ -1657,7 +1682,8 @@ class Renderer {
   /* buffers with several samples per point, null when there is nothing to smooth with */
   samples(name, w, h, n, { hdr = true, key = false } = {}) {
     const gl = this.gl, int = hdr && this.hdr ? gl.RGBA16F : gl.RGBA8, m = this.ms[name], id = [w, h, n, int, key].join(); if (m && m.id === id) return m.f ? m : null; if (m) { gl.deleteFramebuffer(m.f); for (const b of m.b) gl.deleteRenderbuffer(b); }
-    n = Math.min(n, this.most[int]); if (n < 2) { this.ms[name] = { id, f: null, b: [] }; return null; }
+    const options = this.supported[int][+key]; /* descending; keep MSAA when only a higher count is available */
+    n = n < 2 ? 0 : options.find(k => k <= n) || options[options.length - 1] || 0; if (n < 2) { this.ms[name] = { id, f: null, b: [] }; return null; }
     const f = gl.createFramebuffer(), b = []; gl.bindFramebuffer(gl.FRAMEBUFFER, f); for (const [at, fmt] of [[gl.COLOR_ATTACHMENT0, int], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24], ...(key ? [[gl.COLOR_ATTACHMENT1, gl.R8]] : [])]) { const r = gl.createRenderbuffer(); b.push(r); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, fmt, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r); }
     return this.ms[name] = { id, f, b };
   }
@@ -1682,7 +1708,7 @@ class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
   }
   /* size of the picture on the display times s, a small window stays readable */
-  room(s) { const c = this.canvas, full = Math.min(window.devicePixelRatio || 1, 2) * this.scale, d = Math.max(full * s, Math.min(full, 330 / Math.max(1, Math.min(c.clientWidth, c.clientHeight)))); return [Math.max(2, Math.round(c.clientWidth * d)), Math.max(2, Math.round(c.clientHeight * d))]; }
+  room(s) { const { clientWidth: w, clientHeight: h } = this.canvas, full = Math.min(window.devicePixelRatio || 1, 2) * this.scale, d = Math.min(full, this.limit / Math.max(1, w, h), Math.max(full * s, 330 / Math.max(1, Math.min(w, h)))); return [Math.max(2, Math.round(w * d)), Math.max(2, Math.round(h * d))]; }
   sheet(w, h) { const c = this.canvas; if (c.width !== w) c.width = w; if (c.height !== h) c.height = h; this.w = w; this.h = h; }
   bind(unit, tex, target) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target || gl.TEXTURE_2D, tex); }
   full(prog, fbo, w, h, set, parts) { const gl = this.gl; gl.bindVertexArray(this.empty); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, w, h); gl.useProgram(prog.p); set(prog.u); this.each(parts, w, h, () => gl.drawArrays(gl.TRIANGLES, 0, 3)); }
@@ -1762,7 +1788,11 @@ class Renderer {
     return { ...mesh, ranges: l.filter(r => r[1] > 0) };
   }
   /* `ranges`: only some pieces of it, as [first corner, number of corners] */
-  faces({ vao, count, ranges }) { const gl = this.gl; gl.bindVertexArray(vao); for (const [a, n] of ranges || [[0, count]]) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); }
+  faces({ vao, count, ranges, bytes }) {
+    const gl = this.gl, type = bytes === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT; gl.bindVertexArray(vao);
+    if (!ranges) gl.drawElements(gl.TRIANGLES, count, type, 0);
+    else for (const [a, n] of ranges) gl.drawElements(gl.TRIANGLES, n, type, a * bytes);
+  }
   /* only shapes: for shadows, depth and outlines */
   shapes(items, VP) { const gl = this.gl, F = this.P.flat; gl.useProgram(F.p); gl.uniformMatrix4fv(F.u.uVP, false, VP); gl.uniform4f(F.u.uId, 1, 0, 0, 1); for (const it of items) { gl.uniformMatrix4fv(F.u.uM, false, it.m); this.mesh(it); } }
   shadow(name, n, items, v) {
@@ -1817,7 +1847,7 @@ class Renderer {
   /* the eye in the frame of the wheel m */
   eyed(m) { const e = this.pass.v.cam.eye, x = e[0] - m[12], y = e[1] - m[13], z = e[2] - m[14]; return [x * m[0] + y * m[1] + z * m[2], x * m[4] + y * m[5] + z * m[6], x * m[8] + y * m[9] + z * m[10]]; }
   /* tells a program about the veil `it`, see RING. deeps (of the pass): [depth of the solid parts, that of the moving ones, share of it that is used], see SHARE */
-  ringed(u, { m, foes, cut = 0, veil: V }, go) { const gl = this.gl, { q, r, box, own, b, join, known } = V; if (u.uCut) gl.uniform1f(u.uCut, cut); gl.uniform4fv(u.uVe, q); gl.uniform4fv(u.uVs, r); gl.uniform4fv(u.uVr, box); if (u.uVb) gl.uniform1f(u.uVb, b); if (u.uKnown) gl.uniform1i(u.uKnown, 7); if (known) this.bind(7, known); if (u.uDeep) { const { v: { P }, o: { size, deeps: [a, b, s = [1, 1]] = [] } } = this.pass; gl.uniform2f(u.uDeep, a ? P[10] : 0, a ? P[14] : 0); gl.uniform2f(u.uFree, ...a ? this.space({ m, veil: V }) : [0, 0]); gl.uniform1i(u.uRest, 8); gl.uniform1i(u.uMove, 9); this.bind(8, a || this.white); this.bind(9, b || this.white); if (a) gl.uniform4f(u.uAt, 1 / size[0], 1 / size[1], s[0] / size[0], s[1] / size[1]); } if (u.uFoes) { const l = go === undefined || !foes ? [] : foes, F = new Float32Array(64), R = new Float32Array(16), t = (l.find(f => f.sheet) || {}).sheet; gl.uniform1i(u.uFoes, l.length); gl.uniform1i(u.uFoeD, 10); this.bind(10, t ? this.tex[t.name + 'U'] : this.white); if (t) { gl.uniform4f(u.uFoeQ, t.k[0], t.k[1], t.x, t.y); gl.uniform2f(u.uFoeS, t.w, t.h); }
+  ringed(u, { m, foes, cut = 0, veil: V }, go) { const gl = this.gl, { q, r, box, own, b, join, known } = V; if (u.uCut) gl.uniform1f(u.uCut, cut); gl.uniform4fv(u.uVe, q); gl.uniform4fv(u.uVs, r); gl.uniform4fv(u.uVr, box); if (u.uVb) gl.uniform1f(u.uVb, b); if (u.uKnown) { gl.uniform1i(u.uKnown, 7); this.bind(7, known || this.white); } if (u.uDeep) { const { v: { P }, o: { size, deeps: [a, b, s = [1, 1]] = [] } } = this.pass; gl.uniform2f(u.uDeep, a ? P[10] : 0, a ? P[14] : 0); gl.uniform2f(u.uFree, ...a ? this.space({ m, veil: V }) : [0, 0]); gl.uniform1i(u.uRest, 8); gl.uniform1i(u.uMove, 9); this.bind(8, a || this.white); this.bind(9, b || this.white); if (a) gl.uniform4f(u.uAt, 1 / size[0], 1 / size[1], s[0] / size[0], s[1] / size[1]); } if (u.uFoes) { const l = go === undefined || !foes ? [] : foes, F = new Float32Array(64), R = new Float32Array(16), t = (l.find(f => f.sheet) || {}).sheet; gl.uniform1i(u.uFoes, l.length); gl.uniform1i(u.uFoeD, 10); this.bind(10, t ? this.tex[t.name + 'U'] : this.white); if (t) { gl.uniform4f(u.uFoeQ, t.k[0], t.k[1], t.x, t.y); gl.uniform2f(u.uFoeS, t.w, t.h); }
       if (l.length) { l.forEach((f, i) => { if (f.sheet) R[4 * i] = -1; else { F.set(M4.mul(M4.inv(f.m), m), 16 * i); R.set(f.veil.box, 4 * i); } }); gl.uniformMatrix4fv(u.uFoe, false, F); gl.uniform4fv(u.uFoeR, R); gl.uniform4f(u.uFoeC, ...[0, 1, 2, 3].map(i => l[i] && l[i].cut || 0)); gl.uniform1i(u.uGo, go); } }
     if (u.uVh) gl.uniform2f(u.uVh, ...join); gl.uniform4f(u.uVo, ...this.eyed(m), known ? 2 : own ? 1 : 0); }
   /* the picture for a veil that swings, see FS_BAKE; old: it is only drawn anew */
@@ -1890,7 +1920,7 @@ class Renderer {
   trail(it, name, v, w, h, maps, rest) {
     const gl = this.gl, F = this.fbo, T = this.tex, t = it.sheet = this.leaf(name, it, w, h, 6e5, .5), { x, y, W, H } = t, { m, arc, form } = it, s = m[0] * m[5] - m[1] * m[4] < 0 ? -1 : 1, way = Math.abs(arc) * it.reach.r / Math.max(it.d0, 1e-3) * v.P[5] * .5 * H, Q = clamp(Math.ceil(Math.abs(arc) / .35), 1, 5), each = Math.ceil(clamp(way / 1.25, 6, this.hdr ? 48 : 12) / Q), K = Q * each, turned = u => M4.mul(m, M4.rz(-arc * s * u));
     const light = j => { const n = 'F' + (j & 1); this.surface(n, ...this.wide(n, t)); this.onto(F[n], t); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.shade(v, maps); for (const q of it.list) this.part({ ...q, m: turned(j / Q) }); };
-    const copies = (P, from) => { const { p, u } = P; gl.useProgram(p); this.now = null; gl.uniformMatrix4fv(u.uT, false, M4.mul(v.VP, m)); gl.uniform4f(u.uK, from, K, -arc * s, 1 / each); gl.uniform2f(u.uPx, 2 / W, 2 / H); gl.frontFace(s < 0 ? gl.CW : gl.CCW); if (it.open) gl.disable(gl.CULL_FACE); return u; }, draw = n => { gl.bindVertexArray(form.vao); gl.drawElementsInstanced(gl.TRIANGLES, form.count, gl.UNSIGNED_INT, 0, n); };
+    const copies = (P, from) => { const { p, u } = P; gl.useProgram(p); this.now = null; gl.uniformMatrix4fv(u.uT, false, M4.mul(v.VP, m)); gl.uniform4f(u.uK, from, K, -arc * s, 1 / each); gl.uniform2f(u.uPx, 2 / W, 2 / H); gl.frontFace(s < 0 ? gl.CW : gl.CCW); if (it.open) gl.disable(gl.CULL_FACE); return u; }, draw = n => { gl.bindVertexArray(form.vao); gl.drawElementsInstanced(gl.TRIANGLES, form.count, form.bytes === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, 0, n); };
     this.surface(name, ...this.wide(name, t)); this.deep(name + 'U', t); this.hold(t, rest, w, h); this.onto(F[name + 'U'], t); gl.clear(gl.DEPTH_BUFFER_BIT); copies(this.P.near, 0); draw(K); t.n = K; t.part = this.hdr ? 1 : 1 / K;
     for (let j = 0; j < Q; j++) {
       if (!j) light(0); light(j + 1); this.onto(F[name], t); if (!j) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); const u = copies(this.P.trail, j * each); this.bind(4, T['F' + (j & 1)]); this.bind(5, T['F' + (j + 1 & 1)]); this.bind(6, T.N); gl.uniform1i(u.uF, 4); gl.uniform1i(u.uG, 5); gl.uniform1i(u.uD, 6);
@@ -2018,9 +2048,17 @@ class Renderer {
   }
   /* reads how far and how bright the parts at rest are in every tile; the answer comes a few pictures later */
   spans(v, w, h) {
-    const gl = this.gl, s = this.still; if (!this.float || s.span || !this.tex.sz) return; const q = s.spanning; if (!q) { if (!this.size.span) { this.size.span = true; this.target('span', NX, NY, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST); this.spanB = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.spanB); gl.bufferData(gl.PIXEL_PACK_BUFFER, NX * NY * 16, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); }
-      gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); this.full(this.P.span, this.fbo.span, NX, NY, u => { ['uD', 'uC', 'uKy'].forEach((k, i) => gl.uniform1i(u[k], i)); this.bind(0, this.tex.SZ); this.bind(1, this.tex.S); this.bind(2, this.tex.SKey); gl.uniform2f(u.uZ, v.P[10], v.P[14]); gl.uniform2i(u.uN, NX, NY); }); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.spanB); gl.readPixels(0, 0, NX, NY, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); s.spanning = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); return; }
-    if (gl.getSyncParameter(q, gl.SYNC_STATUS) !== gl.SIGNALED) return; gl.deleteSync(q); s.span = new Float32Array(NX * NY * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.spanB); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, s.span); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const gl = this.gl, s = this.still; if (!this.float || s.span || !this.tex.sz) return;
+    if (this.spanSync && this.spanSync !== s.spanning) {
+      /* The camera moved before the old readback finished. Release it instead of overwriting its buffer. */
+      gl.deleteSync(this.spanSync); gl.deleteBuffer(this.spanB); this.spanSync = this.spanB = null;
+    }
+    const q = s.spanning;
+    if (!q) {
+      if (!this.size.span) { this.size.span = true; this.target('span', NX, NY, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST); }
+      if (!this.spanB) { this.spanB = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.spanB); gl.bufferData(gl.PIXEL_PACK_BUFFER, NX * NY * 16, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); }
+      gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); this.full(this.P.span, this.fbo.span, NX, NY, u => { ['uD', 'uC', 'uKy'].forEach((k, i) => gl.uniform1i(u[k], i)); this.bind(0, this.tex.SZ); this.bind(1, this.tex.S); this.bind(2, this.tex.SKey); gl.uniform2f(u.uZ, v.P[10], v.P[14]); gl.uniform2i(u.uN, NX, NY); }); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.spanB); gl.readPixels(0, 0, NX, NY, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.spanSync = s.spanning = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); return; }
+    if (gl.getSyncParameter(q, gl.SYNC_STATUS) !== gl.SIGNALED) return; gl.deleteSync(q); this.spanSync = s.spanning = null; s.span = new Float32Array(NX * NY * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.spanB); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, s.span); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   }
   answers() {
     const gl = this.gl; this.asked = (this.asked || []).filter(({ q, got, c, x }) => {
@@ -2037,8 +2075,8 @@ class Renderer {
   /* Adds the moving parts to the finished picture of the parts at rest. Only the surroundings of what has visibly moved since the last picture are
      drawn, everything else in it is kept. Returns false if nothing has: then the last picture stays on the display. */
   added(items, all, cam, look) {
-    this.answers(); const gl = this.gl, s = this.still, f = FLOWS[this.flow], { v, w, h } = s, F = this.fbo, mw = Math.max(2, Math.round(w * f.move)), mh = Math.max(2, Math.round(h * f.move)), ms = [mw / w, mh / h], fresh = !s.clean || s.flow !== this.flow; this.postInit('s', w, h); this.ask(items, v, w, h); this.spans(v, w, h); const can = (i, kind) => { const a = s.known.get(i.like || i.key), b = a && a[kind]; return b === undefined || kind === 'view' && i.mask ? [0, 0, 1, 1] : b; };
-    const l = this.sorted(items.filter(i => can(i, 'view')), v), solid = l.solid.concat(l.decal), casts = items.filter(i => (i.alpha >= .995 || i.copies && !i.faint) && (can(i, 'fall') || can(i, 'view'))).flatMap(i => i.stand || [i]) /* what can be seen may also darken itself; the shadow of a group that swings is the one of its middle place */, cast = casts.length > 0, fast = this.racing(l.solid, v, mh, i => can(i, 'view')), dim = this.racing(l.thin, v, mh), gone = new Set(fast.concat(dim).flatMap(q => q.list)), mist = dim.length ? this.inward(l.mist.concat(dim), v) : l.mist, hw = Math.max(1, Math.round(w * f.thin)), hh = Math.max(1, Math.round(h * f.thin)), lit = all.filter(i => i.hot && s.has.has(i.key));
+    this.answers(); const gl = this.gl, s = this.still, f = FLOWS[this.flow], { v, w, h } = s, F = this.fbo, mw = Math.max(2, Math.round(w * f.move)), mh = Math.max(2, Math.round(h * f.move)), ms = [mw / w, mh / h], fresh = !s.clean || s.flow !== this.flow; this.postInit('s', w, h); this.ask(items, v, w, h); if (f.post) this.spans(v, w, h); const can = (i, kind) => { const a = s.known.get(i.like || i.key), b = a && a[kind]; return b === undefined || kind === 'view' && i.mask ? [0, 0, 1, 1] : b; };
+    const l = this.sorted(items.filter(i => can(i, 'view')), v), solid = l.solid.concat(l.decal), casts = items.filter(i => (i.alpha >= .995 || i.copies && !i.faint) && (can(i, 'fall') || can(i, 'view'))).flatMap(i => i.stand || [i]) /* what can be seen may also darken itself; the shadow of a group that swings is the one of its middle place */, cast = casts.length > 0, fast = f.trails === false ? [] : this.racing(l.solid, v, mh, i => can(i, 'view')), dim = f.trails === false ? [] : this.racing(l.thin, v, mh), gone = new Set(fast.concat(dim).flatMap(q => q.list)), mist = dim.length ? this.inward(l.mist.concat(dim), v) : l.mist, hw = Math.max(1, Math.round(w * f.thin)), hh = Math.max(1, Math.round(h * f.thin)), lit = all.filter(i => i.hot && s.has.has(i.key));
     if (fresh) { s.clean = true; s.flow = this.flow; s.seen = new Map(); s.old = s.thin = s.whole = false; s.dueA = []; s.dueG = []; s.more = s.left = null; s.sums = new Map(); this.surface('M', w, h); gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, F.M); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (s.post) { this.occlusion('s', v, w, h, this.tex.SZ, null); this.glow('s', w, h, 'S', null); } s.post = f.post; }
     for (const it of l.decal) if (it.copies) this.plan(it, s.sums, mw, mh); for (const it of mist) if (it.copies) this.plan(it, s.sums, hw, hh);
     const solids = l.decal.concat(mist).some(i => i.veil) ? all.filter(i => i.alpha >= .995 && !i.mat.blend).map(i => this.around(i)) : null;
@@ -2060,7 +2098,10 @@ class Renderer {
         dusk = false; const g = new Uint8Array(NX * NY), R = v.cam.aoRadius * 1.05, all = new Uint8Array(NX * NY); for (const it of solid) mark(all, (s.seen.get(it.key) || {}).at || this.shape(it, v), e, can(it, 'view')); for (const [o, room, d0, d1] of s.dueA) mark(g, o, near, room, s.span ? k => all[k] || s.span[k * 4 + 1] > d0 - R && s.span[k * 4] < d1 + R && s.span[k * 4 + 1] > 0 : null); for (let i = 0; i < r.length; i++) if (was[i]) g[i] = 1; add(g); this.occlusion('s', v, w, h, this.tex.SZ, move, { taps: 10, box: pieces(g) }); s.dueA = []; s.left = null; };
     }
     if (far) { let deep = f.post || veiled;
-      const maps = { fine: f.fine, taps: f.taps, map: 'shS', map2: 'shM', size: [mw, mh], samples: f.samples, solids }, quick = fast.filter(hits), begin = () => { this.fresh(); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.viewport(0, 0, mw, mh); }; for (const it of l.decal) if (it.work) this.sum(it.work, it, v, maps, [this.tex.SZ], mw === w && mh === h); begin(); gl.clearColor(0, 0, 0, 0); if (X) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); /* the whole buffer is quicker than a part of it */ gl.enable(gl.SCISSOR_TEST); this.clip(unit, mw, mh); if (!X) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const maps = { fine: f.fine, taps: f.taps, map: 'shS', map2: 'shM', size: [mw, mh], samples: f.samples, solids }, quick = fast.filter(hits), begin = () => { this.fresh(); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.viewport(0, 0, mw, mh); }; for (const it of l.decal) if (it.work) this.sum(it.work, it, v, maps, [this.tex.SZ], mw === w && mh === h); begin();
+      /* Clear only what will be drawn, even with MSAA. A full clear followed by a partial resolve
+         can erase untouched tiles on ANGLE. */
+      gl.enable(gl.SCISSOR_TEST); this.clip(unit, mw, mh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       /* A moving part is drawn only where it can be seen at all (`room`): what hides it elsewhere is not looked for, so there it would show through. */ const room = i => i.list ? unit : meet(unit, can(i, 'view'));
       const on = new Set(items), mine = solid.filter(i => hits(i) && room(i)).map(i => { const at = meet(i.at, can(i, 'view')) || room(i), x = 9 / h, lid = (s.lids || []).find(({ box: b }) => at[0] > b[0] - x && at[1] > b[1] - x && at[2] < b[2] + x && at[3] < b[3] + x); return [larger(at, e), lid ? Math.min(i.d1, lid.far) : i.d1]; }); gl.colorMask(false, false, false, false); /* parts at rest that cover some of the moving ones */
       const covers = i => (i.at = this.extent(i, v.VP)) && hits(i) && mine.some(([at, d1]) => i.d0 < d1 && meet(i.at, at)); this.shapes(all.filter(i => i.alpha >= .995 && !on.has(i) && covers(i)).sort((a, c) => a.d0 - c.d0), v.VP); gl.colorMask(true, true, true, true);
@@ -2105,14 +2146,18 @@ class Renderer {
   /* ---- what to draw ---- */
   /* shift: the view or the look of the parts is changing, so the picture of the parts at rest would not be true for long */
   render(items, cam, look, shift) {
-    const start = performance.now(); if (++this.frames === 30) this.ahead('ring', 'bare', 'mixed', 'skin', 'bake', 'past'); if (!shift || LEVELS[this.level].fine) this.warm('main', 'z', 'ao', 'blur', 'bloom', 'out'); if (!shift) this.warm('trail', 'near', 'hold', 'lay', 'hide', 'cast', 'even', 'far', 'flat'); this.time = (this.time + 0.37) % 10; this.fine = null; const [w, h] = this.room(FLOWS[this.flow].out); this.sheet(w, h); let add = shift ? null : this.loose(items, cam, w, h);
+    const start = performance.now(); if (++this.frames === 30 && this.aside) this.ahead('ring', 'bare', 'mixed', 'skin', 'bake', 'past'); if (!shift || LEVELS[this.level].fine) this.warm('main', 'z', 'ao', 'blur', 'bloom', 'out'); if (!shift) {
+      this.warm('far', 'flat'); const f = FLOWS[this.flow];
+      if (f.edge > 4 && this.hdr) this.warm('cast', 'even');
+      if (f.trails !== false && items.some(i => i.speed)) this.warm('trail', 'near', 'hold', 'lay');
+    } this.time = (this.time + 0.37) % 10; this.fine = null; const [w, h] = this.room(FLOWS[this.flow].out); this.sheet(w, h); let add = shift ? null : this.loose(items, cam, w, h);
     if (shift) this.job = this.still = null; else if (!add) { const id = [...cam.eye, ...cam.at, w, h].join(); if (!this.job || this.job.id !== id) this.job = { id, run: this.build(items, cam, w, h) }; if (this.work()) add = this.loose(items, cam, w, h); }
     if (add) { this.job = null; this.state = 'layers'; if (!this.added(add, items, cam, look)) return false; } else { this.state = 'whole'; this.whole(items, cam, look); } this.clock(start); return true;
   }
   /* Programs are made ready before a picture is begun: whether they are good is known only after everything ordered before is drawn. */
   warm(...names) { for (const n of names) this.P[n]; }
   /* programs that will be needed later: they are made on the side, so that nothing has to wait for them then */
-  ahead(...names) { for (const n of names) this.early[n] ||= this.link(...this.src[n]()); }
+  ahead(...names) { for (const n of names) if (Object.getOwnPropertyDescriptor(this.P, n).get) this.early[n] ||= this.link(...this.src[n]()); }
   /* How long the graphics card works on a picture. The time between two pictures alone would not tell: a covered window or a display that saves
      power gets few pictures however simple they are. */
   clock(t) {
@@ -3428,12 +3473,12 @@ class Engine {
       const t = performance.now(), M = this.models[id] = MODELS[id].build(this.R); M.parts.forEach((p, i) => {
         p.n = i + 1; p.open = (MODELS[id].open || []).includes(p.id); p.meshes = []; p.bodies = [...p.geos].flatMap(([, g]) => g.pieces.flatMap(k => k.round && k.prof ? [k.prof] : [])); let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const [m, g] of p.geos) { const b = bounds(g.v), r = b.r; for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], b.lo[c]); hi[c] = Math.max(hi[c], b.hi[c]); } p.meshes.push({ mat: m, mesh: this.R.upload(g.v, g.i), part: p.partial, lo: b.lo, hi: b.hi, far: b.r, girth: b.girth, reach: p.axis ? { r, z0: b.lo[2], z1: b.hi[2], rings: rings(g, b) } : null, swift: p.axis && !p.partial ? swift(g) : null }); }
         for (const d of p.dyn) { d.mesh = this.R.upload(d.rib.v, d.rib.i, true); d.turn = 0; p.meshes.push({ mat: d.mat, mesh: d.mesh, dyn: d }); if (lo[0] > hi[0]) { lo = [-1, -1, 0]; hi = [1, 1, 1]; } } const quick = [...p.geos].filter(([m]) => m.swirl); if (quick.length) { const all = new Geo(); for (const [, g] of quick) all.add(g); p.form = this.R.upload(all.v, all.i); } if ((M.sway || []).some(g => g.ids.includes(p.id))) { /* of a part that swings with others: the bounds of its pieces; what is round about its axis is not seen to move (`calm`), so it is no blur */
-          p.bits = []; [...p.geos].forEach(([m, g], i) => { const all = g.pieces.length ? g.pieces : [{ a: 0, b: g.n, from: 0, to: g.i.length }], calm = k => !!k.round && !!p.axis && !p.partial && !m.blend && !TURNS.includes(m.fin), some = f => { const l = all.filter(f); return l.length ? { vao: p.meshes[i].mesh.vao, count: l.reduce((n, k) => n + k.to - k.from, 0), ranges: l.map(k => [k.from, k.to - k.from]) } : null; };
+          p.bits = []; [...p.geos].forEach(([m, g], i) => { const all = g.pieces.length ? g.pieces : [{ a: 0, b: g.n, from: 0, to: g.i.length }], calm = k => !!k.round && !!p.axis && !p.partial && !m.blend && !TURNS.includes(m.fin), some = f => { const l = all.filter(f); return l.length ? { ...p.meshes[i].mesh, count: l.reduce((n, k) => n + k.to - k.from, 0), ranges: l.map(k => [k.from, k.to - k.from]) } : null; };
             for (const k of all) { const { lo, hi } = bounds(g.v.slice(k.a * 8, k.b * 8)); p.bits.push(Object.assign([lo, hi], { calm: calm(k) })); } p.meshes[i].calm = some(calm); p.meshes[i].wild = some(k => !calm(k)); }); }
         p.geos = null; p.lo = lo; p.hi = hi; p.mid = V3.lerp(lo, hi, .5); if (!p.label) p.label = [p.mid[0], p.mid[1], hi[2]];
       }); this.movers(M); M.buildMs = performance.now() - t; M.S = this.newState(M);
     }
-    this.M = this.models[id]; this.S = this.M.S; this.modelId = id; this.hidden = new Set(); this.focus = null; this.selected = null; this.hover = 0; this.alpha.clear(); this.layers = { ...(MODELS[id].layers || {}) }; this.dirty = 5; this.last = null; this.seen = null; this.R.still = this.R.job = null; this.R.moved.clear(); this.R.rooms.clear(); return this.M;
+    this.M = this.models[id]; this.S = this.M.S; this.modelId = id; this.hidden = new Set(); this.focus = null; this.selected = null; this.hover = 0; this.alpha.clear(); this.layers = { ...(MODELS[id].layers || {}) }; this.dirty = 5; this.last = null; this.seen = this.list = null; this.rush = this.even = false; this.stepLeft = 0; this.R.still = this.R.job = null; this.R.moved.clear(); this.R.rooms.clear(); return this.M;
   }
   newState(M) {
     const d = new Date(), tod = (d.getHours() % 12) * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000;
@@ -3581,7 +3626,7 @@ class Engine {
   /* The flat pieces of a part are turned into rings all at once, as they may run into each other. */
   rings(p) {
     const all = p.meshes.filter(q => q.swift && !q.swift.core).map(q => { const s = q.swift, core = s.round, flats = s.flats.map(f => { const x = f.flat ? spun(f.flat) : spunTeeth(f.teeth); core.add(x.core); return x; }); return { q, s, core, flats }; }), flats = all.flatMap(a => a.flats);
-    joined(flats.flatMap(f => f.veils)); bared(flats, p.bodies); p.solids = flats.flatMap(f => f.solid || []); /* rings [from, to, lower, upper end] in which something of the part itself is solid */ p.taken = [...p.solids, ...p.bodies.map(l => [0, 1].flatMap(k => [Math.min(...l.map(q => q[k])), Math.max(...l.map(q => q[k]))])), ...all.flatMap(({ s }) => s.loose).map(({ lo, hi }) => [Math.hypot(...[0, 1].map(k => Math.max(lo[k], -hi[k], 0))), Math.hypot(...[0, 1].map(k => Math.max(-lo[k], hi[k]))), lo[2], hi[2]])]; if (p.housed) for (const f of flats) f.veils = f.veils.flatMap(v => slabs(v, p.housed)); for (const { q, s, core, flats } of all) { const veils = flats.flatMap(f => f.veils); s.flats = s.round = null; s.core = this.R.upload(core.v, core.i); const c = bounds(core.v); s.box = core.n ? { lo: c.lo, hi: c.hi, far: c.r } : { lo: [0, 0, 0], hi: [0, 0, 0], far: 0 }; const n = s.other.reduce((a, r) => a + r[1], 0); s.rest = n ? { vao: q.mesh.vao, count: n, ranges: s.other, box: { lo: [0, 1, 2].map(k => Math.min(...s.loose.map(b => b.lo[k]))), hi: [0, 1, 2].map(k => Math.max(...s.loose.map(b => b.hi[k]))), far: Math.max(...s.loose.map(b => b.r)) } } : null; s.pitch = TAU / Math.max(1, ...veils.map(v => v.n)); s.mat = { ...q.mat };
+    joined(flats.flatMap(f => f.veils)); bared(flats, p.bodies); p.solids = flats.flatMap(f => f.solid || []); /* rings [from, to, lower, upper end] in which something of the part itself is solid */ p.taken = [...p.solids, ...p.bodies.map(l => [0, 1].flatMap(k => [Math.min(...l.map(q => q[k])), Math.max(...l.map(q => q[k]))])), ...all.flatMap(({ s }) => s.loose).map(({ lo, hi }) => [Math.hypot(...[0, 1].map(k => Math.max(lo[k], -hi[k], 0))), Math.hypot(...[0, 1].map(k => Math.max(-lo[k], hi[k]))), lo[2], hi[2]])]; if (p.housed) for (const f of flats) f.veils = f.veils.flatMap(v => slabs(v, p.housed)); for (const { q, s, core, flats } of all) { const veils = flats.flatMap(f => f.veils); s.flats = s.round = null; s.core = this.R.upload(core.v, core.i); const c = bounds(core.v); s.box = core.n ? { lo: c.lo, hi: c.hi, far: c.r } : { lo: [0, 0, 0], hi: [0, 0, 0], far: 0 }; const n = s.other.reduce((a, r) => a + r[1], 0); s.rest = n ? { ...q.mesh, count: n, ranges: s.other, box: { lo: [0, 1, 2].map(k => Math.min(...s.loose.map(b => b.lo[k]))), hi: [0, 1, 2].map(k => Math.max(...s.loose.map(b => b.hi[k]))), far: Math.max(...s.loose.map(b => b.r)) } } : null; s.pitch = TAU / Math.max(1, ...veils.map(v => v.n)); s.mat = { ...q.mat };
       s.veils = veils.map(v => { const b = bounds(v.g.v); return { lone: v.lone, n: v.n, r0: v.r0, r1: v.r1, side: v.side, lying: v.lying, box: v.box, b: v.b, join: v.join || [0, 0], H: v.H, gaps: v.gaps, dense: v.mean.reduce((a, x) => a + x, 0) / v.H, tex: this.R.table(tabled(v), WIDE, v.gaps.length + TIMES), many: v.gaps.length > 1 && !v.side && !v.lying && !v.gaps.some(g => [...g.u, ...g.w].some(x => x > 4)), mesh: Object.assign(this.R.upload(v.g.v, v.g.i), { turn: v.g.turn }), mat: { ...s.mat, blend: true }, lo: b.lo, hi: b.hi, girth: b.girth, c: [0, 0, (b.lo[2] + b.hi[2]) / 2], turn: 0 }; }); }
   }
   /* A wheel that passes more than half a tooth from picture to picture, as most do in accelerated time, would seem to stand or to run backwards. Then its teeth and arms are shown as they are seen by the eye or by
@@ -3633,7 +3678,7 @@ class Engine {
     for (const p of M.parts) {
       const t = this.targetAlpha(p); let a = this.alpha.has(p) ? this.alpha.get(p) : t; if (Math.abs(t - a) > .004) { a += (t - a) * k; this.dirty = Math.max(this.dirty, 2); this.shift = true; } else a = t; this.alpha.set(p, a); if (a < .008) continue; const mask = (sel && (p.info === sel)) || (this.glow && (this.glow.has(p.id) || this.glow.has(p.info))), hot = hov && hov.info === p.info ? 1 : 0, g = GROUPS[p.group] || GROUPS.frame, hue = this.colors > .01 ? [g[0], g[1], g[2], this.colors * (p.group === 'frame' ? .55 : .86)] : null, law = p.law && p.law.on;
       const team = groups.find(g => g.parts.includes(p)), skin = { alpha: a >= .995 ? 1 : a, tint: hue, hot, mask: mask && t > .5, id: p.n, c: p.mid, open: p.open }, m = this.matrix(p);
-      for (const q of p.meshes) { if (team && (q.dyn || p.swings || !p.dyn.length)) { const s = q.calm && q.reach && skin.alpha === 1; if (!s || q.wild) team.seen.push({ p, q, skin, mesh: s ? q.wild : q.mesh }); if (s) out.push({ ...skin, tint: q.mat.noTint ? null : hue, key: q.mesh, turn: 0, lo: q.lo, hi: q.hi, far: q.far, girth: q.girth, reach: q.reach, moves: q.moves, mesh: q.calm, m: M4.mul(m, M4.rz(-p.angle(S))), mat: q.mat }); continue; } if (q.dyn && stale(q.dyn, S)) { q.dyn.fill(S, q.dyn); this.R.refill(q.mesh, q.dyn.rib.v); q.dyn.turn++; const b = bounds(q.dyn.rib.v); q.lo = b.lo; q.hi = b.hi; q.far = b.r; q.girth = b.girth; } const alike = q.swift && (law || p.arc) ? this.whirled(p, q, m, a) : null, mesh = q.part ? { vao: q.mesh.vao, count: 3 * Math.floor(q.mesh.count / 3 * clamp(q.part(S), 0, 1)) } : q.mesh; out.push({ key: q.mesh, turn: q.dyn ? q.dyn.turn : 0, lo: q.lo, hi: q.hi, far: q.far, girth: q.girth, reach: q.reach, moves: q.moves, speed: this.live && q.mat.swirl && !law ? p.speed : 0, form: q.mat.swirl ? p.form : null, mesh, m, mat: q.mat, alpha: q.mat.blend ? Math.min(a, .99) : a, tint: q.mat.noTint ? null : hue, hot: hot, mask: mask && t > .5, id: p.n, c: p.mid, open: p.open, steps: p.steps && !law }); if (alike) { const it = out.pop(); for (const x of alike) out.push({ ...it, ...x }); } }
+      for (const q of p.meshes) { if (team && (q.dyn || p.swings || !p.dyn.length)) { const s = q.calm && q.reach && skin.alpha === 1; if (!s || q.wild) team.seen.push({ p, q, skin, mesh: s ? q.wild : q.mesh }); if (s) out.push({ ...skin, tint: q.mat.noTint ? null : hue, key: q.mesh, turn: 0, lo: q.lo, hi: q.hi, far: q.far, girth: q.girth, reach: q.reach, moves: q.moves, mesh: q.calm, m: M4.mul(m, M4.rz(-p.angle(S))), mat: q.mat }); continue; } if (q.dyn && stale(q.dyn, S)) { q.dyn.fill(S, q.dyn); this.R.refill(q.mesh, q.dyn.rib.v); q.dyn.turn++; const b = bounds(q.dyn.rib.v); q.lo = b.lo; q.hi = b.hi; q.far = b.r; q.girth = b.girth; } const alike = q.swift && (law || p.arc) ? this.whirled(p, q, m, a) : null, mesh = q.part ? { ...q.mesh, count: 3 * Math.floor(q.mesh.count / 3 * clamp(q.part(S), 0, 1)) } : q.mesh; out.push({ key: q.mesh, turn: q.dyn ? q.dyn.turn : 0, lo: q.lo, hi: q.hi, far: q.far, girth: q.girth, reach: q.reach, moves: q.moves, speed: this.live && q.mat.swirl && !law ? p.speed : 0, form: q.mat.swirl ? p.form : null, mesh, m, mat: q.mat, alpha: q.mat.blend ? Math.min(a, .99) : a, tint: q.mat.noTint ? null : hue, hot: hot, mask: mask && t > .5, id: p.n, c: p.mid, open: p.open, steps: p.steps && !law }); if (alike) { const it = out.pop(); for (const x of alike) out.push({ ...it, ...x }); } }
     }
     for (const g of groups) if (g.seen.length) out.push(...this.gather(g)); return out;
   }
@@ -3643,6 +3688,7 @@ class Engine {
     this.live = live; if (this.R.pulse) this.R.pulse(1000 * dt); if (live) { this.advance(dt, now); this.dirty = Math.max(this.dirty, 1); } for (const k of ['explode', 'colors']) { const d = this[k + 'Goal'] - this[k]; if (Math.abs(d) > .002) { this[k] += d * (1 - Math.exp(-dt * 7)); this.dirty = Math.max(this.dirty, 2); this.shift = true; } else this[k] = this[k + 'Goal']; }
     const cam = this.camera(dt); if (this.dirty > 0 || this.R.w === 0 || this.canvas.clientWidth !== this.cw || this.canvas.clientHeight !== this.ch) { this.cw = this.canvas.clientWidth; this.ch = this.canvas.clientHeight; this.dirty--; if (!live) this.pose(); this.list = this.items(dt); this.R.hurry = this.rush && !this.even /* steps come so quickly that ambient occlusion and glow have to follow every one */; this.R.lids = (this.M.lids || []).filter(l => !this.explode && l.by.every(id => this.alpha.get(this.M.by[id]) >= .995)); this.drawn = this.R.render(this.list, cam, this.theme, this.shift); this.idle = !this.drawn; /* nothing has visibly moved */ this.camNow = cam; this.calm = 0; } else { this.drawn = this.idle = false; if (++this.calm > 4) this.R.rest(this.list, this.camNow, this.theme); }
     if (this.onFrame) this.onFrame(dt, live);
+    return this.drawn || this.idle;
   }
   pickAt(x, y) { return this.list ? this.R.pick(this.list, x, y) : 0; }
 }
@@ -3826,7 +3872,7 @@ const UI = {
   L_dial: ['Číselník a ručičky', 'Dial and hands'], L_bridge: ['Můstky', 'Bridges'], L_case: ['Pouzdro', 'Case'], L_rotor: ['Rotor', 'Rotor'], L_cover: ['Víko pérovníku', 'Barrel cover'], L_plate: ['Základní deska', 'Main plate'], L_keys: ['Klíče', 'Keys'],
   rate: ['Chod', 'Rate'], amp: ['Rozkmit', 'Amplitude'], freq: ['Údery', 'Beats'], reserve: ['Zbývá', 'Reserve'], perDay: ['s/den', 's/day'], stopped: ['stojí', 'stopped'], minDay: ['min/den', 'min/day'], hDay: ['h/den', 'h/day'], tg: ['Měření chodu', 'Timing trace'], tgHelp: ['Čára stoupá, když se hodiny předbíhají, a klesá, když se zpožďují.', 'The line climbs when the clock gains and falls when it loses.'],
   power: ['Natažení', 'Winding'], powerH: ['Doprava točí klíčem, západka přeskakuje po zubech. Doleva se západka nadzvedne a pero se povolí, jak to dělá hodinář.', 'To the right it turns the key and the click jumps over the teeth. To the left the click is lifted and the spring let down, as a watchmaker does it.'], powerW: ['Doprava točí klíčem a zvedá závaží, západka přeskakuje po zubech. Doleva se západka nadzvedne a závaží klesne.', 'To the right it turns the key and raises the weight, the click jumps over the teeth. To the left the click is lifted and the weight goes down.'], wind: ['Podržte: natáhnout', 'Hold to wind'], full: ['Plně nataženo', 'Fully wound'], temp: ['Teplota', 'Temperature'], index: ['Regulační ručička', 'Regulator'], slower: ['pomaleji', 'slower'], faster: ['rychleji', 'faster'], oil: ['Stáří oleje', 'Age of the oil'], fresh: ['čerstvý', 'fresh'], old: ['zaschlý', 'dried up'], beat: ['Chyba úderu', 'Beat error'], beatH: ['Tik a tak nejsou stejně dlouhé, čára se rozdvojí.', 'Tick and tock differ in length and the trace splits in two.'], magnet: ['Zmagnetovaný vlásek', 'Magnetised hairspring'], magnetH: ['Závity se přitahují, vlásek se zkrátí a hodinky utíkají o minuty denně.', 'The coils stick together, the spring gets shorter and the watch gains minutes a day.'],
-  setTime: ['Nastavit ručičky', 'Set the hands'], pullC: ['Vytáhnout korunku', 'Pull the crown'], pushC: ['Zasunout korunku', 'Push the crown'], now: ['Aktuální čas', 'Current time'], phase: ['Fáze úderu', 'Phase of the beat'], close: ['Detail kroku: zuby kola a palety zblízka', 'Close-up of the escapement: wheel teeth and pallets'], zoomed: ['lupa', 'magnified'], seenB: ['pohled zezadu', 'from the back'], seenF: ['pohled od číselníku', 'from the dial side'], cHold: ['zub drží, jen se opírá', 'tooth is held, only leaning'], cPush: ['zub tlačí, předává sílu', 'tooth pushes and gives its force'], upD: ['Horní diamant', 'Upper diamond'], lowD: ['Spodní diamant', 'Lower diamond'], shake: ['Zatřást hodinkami', 'Shake the watch'], wear: ['Pohyb ruky', 'Arm movement'], rest: ['na stole', 'on the table'], lively: ['čilý', 'lively'], len: ['Posun čočky', 'Bob position'], rod: ['Materiál tyče', 'Rod material'], steel: ['Ocel', 'Steel'], wood: ['Dřevo', 'Wood'], brass: ['Mosaz', 'Brass'], invar: ['Invar', 'Invar'], grav: ['Gravitace', 'Gravity'], gPrague: ['Praha', 'Prague'], gEq: ['Rovník', 'Equator'], gMars: ['Mars', 'Mars'], gMoon: ['Měsíc', 'Moon'], mass: ['Hmotnost závaží', 'Driving weight'],
+  setTime: ['Nastavit ručičky', 'Set the hands'], pullC: ['Vytáhnout korunku', 'Pull the crown'], pushC: ['Zasunout korunku', 'Push the crown'], now: ['Aktuální čas', 'Current time'], phase: ['Fáze úderu', 'Phase of the beat'], closeUp: ['Detail kroku: zuby kola a palety zblízka', 'Close-up of the escapement: wheel teeth and pallets'], zoomed: ['lupa', 'magnified'], seenB: ['pohled zezadu', 'from the back'], seenF: ['pohled od číselníku', 'from the dial side'], cHold: ['zub drží, jen se opírá', 'tooth is held, only leaning'], cPush: ['zub tlačí, předává sílu', 'tooth pushes and gives its force'], upD: ['Horní diamant', 'Upper diamond'], lowD: ['Spodní diamant', 'Lower diamond'], shake: ['Zatřást hodinkami', 'Shake the watch'], wear: ['Pohyb ruky', 'Arm movement'], rest: ['na stole', 'on the table'], lively: ['čilý', 'lively'], len: ['Posun čočky', 'Bob position'], rod: ['Materiál tyče', 'Rod material'], steel: ['Ocel', 'Steel'], wood: ['Dřevo', 'Wood'], brass: ['Mosaz', 'Brass'], invar: ['Invar', 'Invar'], grav: ['Gravitace', 'Gravity'], gPrague: ['Praha', 'Prague'], gEq: ['Rovník', 'Equator'], gMars: ['Mars', 'Mars'], gMoon: ['Měsíc', 'Moon'], mass: ['Hmotnost závaží', 'Driving weight'],
   alarmT: ['Čas buzení', 'Alarm time'], ring: ['Zazvonit teď', 'Ring now'], alarmoff: ['Vypnout zvonění', 'Silence it'], alarmon: ['Zapnout budík', 'Arm the alarm'], alarmwind: ['Natáhnout budík', 'Wind the alarm'], aspring: ['Pero budíku', 'Alarm spring'], comp: ['Teplotní korekce', 'Temperature correction'], compH: ['Vypnutá ukazuje, co by dělal samotný ocelový vlásek.', 'Off shows what a plain steel spring would do.'], force: ['Šnek a remontoár', 'Fusee and remontoire'], forceH: ['Vypnuté: na krok působí přímo slábnoucí pero.', 'Off: the weakening spring acts directly on the escapement.'], forceG: ['Síla na krok během vybíjení', 'Force on the escapement as the spring runs down'], fSpring: ['pero', 'spring'], fFusee: ['po šneku', 'after the fusee'], fRem: ['po remontoáru', 'after the remontoire'],
   remont: ['Přejít k dalšímu dotažení', 'Jump to the next rewind'], sea: ['Kde je loď?', 'Where is the ship?'], seaErr: ['Chyba hodin', 'Clock error'], seaDays: ['Dní na moři', 'Days at sea'], seaLat: ['Zeměpisná šířka', 'Latitude'], seaRes: ['Po {d} dnech se loď zakreslí o <b>{km} km</b> vedle.', 'After {d} days the ship is plotted <b>{km} km</b> off.'], seaPrize: ['Limit hlavní ceny 20 000 liber byla půlka stupně: asi 55 km u rovníku.', 'The limit for the full £20,000 prize was half a degree: about 55 km at the equator.'], real: ['skutečná poloha', 'true position'], plotted: ['zakreslená poloha', 'plotted position'],
   maintR: ['Teď táhne šnek. Jeho rohatka, kolo udržovacího pera i hnací kolo se točí společně.', 'Now the fusee pulls. Its ratchet, the maintaining wheel and the great wheel turn together.'], maintW: ['Teď táhne jen modré pero. Šnek jede zpátky, kolo udržovacího pera stojí a hnací kolo jde dál.', 'Now only the blue spring pulls. The fusee goes backwards, the maintaining wheel stands and the great wheel goes on.'],
@@ -3873,7 +3919,11 @@ const tx = v => Array.isArray(v) ? v[lang] : v, T = k => tx(UI[k]);
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null) continue; if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && !k.startsWith('aria') && k !== 'role') e[k] = v; else e.setAttribute(k, v); } for (const c of kids.flat()) if (c !== null && c !== undefined) e.append(c); return e; };
 const ICONS = { play: '<path d="M7 4.5v15l12-7.5z"/>', pause: '<path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/>', step: '<path d="M5 5v14M10 6l9 6-9 6z"/>', sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>', labels: '<path d="M4 5h9l3 3.5-3 3.5H4zM9 12v7"/>', colors: '<circle cx="8.5" cy="9" r="4.5"/><circle cx="15.5" cy="9" r="4.5"/><circle cx="12" cy="15" r="4.5"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>' };
 const icon = n => { const s = document.createElement('span'); s.style.display = 'contents'; s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; return s; };
-const num = (v, d = 0) => (Math.abs(v) < .5 * 10 ** -d ? 0 : v).toLocaleString(lang ? 'en-GB' : 'cs-CZ', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
+const formats = [[], []];
+const num = (v, d = 0) => {
+  const fmt = formats[lang][d] ||= new Intl.NumberFormat(lang ? 'en-GB' : 'cs-CZ', { minimumFractionDigits: d, maximumFractionDigits: d });
+  return fmt.format(Math.abs(v) < .5 * 10 ** -d ? 0 : v).replace('-', '−');
+};
 const signed = (v, d = 0) => (v > .5 * 10 ** -d ? '+' : '') + num(v, d);
 const fmtRate = r => { const a = Math.abs(r); return a < 99.5 ? signed(r, a < 9.95 ? 1 : 0) + ' ' + T('perDay') : a < 7200 ? signed(r / 60, a < 600 ? 1 : 0) + ' ' + T('minDay') : signed(r / 3600, 1) + ' ' + T('hDay'); };
 const fmtHours = v => v >= 48 ? num(v / 24, 1) + (lang ? ' days' : ' dne') : num(v, v < 10 ? 1 : 0) + ' h';
@@ -3920,7 +3970,7 @@ const ACTIONS = {
   graph: () => h('div', { class: 'ctl' }, h('div', { class: 'top' }, h('span', { style: 'margin-bottom:5px' }, T('tg')), (() => { const o = h('output'); watch(() => { o.textContent = app.S.running ? fmtRate(app.S.rate) : T('stopped'); }); return o; })()), timing(), h('p', { class: 'note' }, T('tgHelp'))),
   set: () => { const S = app.S, crown = app.modelId === 'manual' || app.modelId === 'auto', go = d => () => { if (crown) S.pullGoal = 1; S.setCmd = d * 1.3; }, stop = () => { S.setCmd = 0; }; const pull = crown ? h('button', { class: 'btn', onclick() { S.pullGoal = S.pullGoal ? 0 : 1; refresh(); } }) : null; if (pull) watch(() => { pull.textContent = S.pullGoal ? T('pushC') : T('pullC'); pull.setAttribute('aria-pressed', !!S.pullGoal); });
     const o = h('output'); watch(() => { o.textContent = fmtClock(app.shown(), true); }); return h('div', { class: 'ctl' }, h('div', { class: 'top' }, h('span', { style: 'margin-bottom:6px' }, T('setTime')), o), h('div', { class: 'row' }, pull, holdButton('−', go(-1), stop), holdButton('+', go(1), stop), button(T('now'), () => { const d = new Date(), t = (d.getHours() % 12) * 3600 + d.getMinutes() * 60 + d.getSeconds(); let e = t - app.shown(); e -= 43200 * Math.round(e / 43200); S.setLeft = e / 3600 * TAU; if (crown) S.pullGoal = 1; }))); },
-  shake: () => { const o = h('p', { class: 'note' }); watch(() => { const S = app.S; o.textContent = tx([`Rotor: ${num(S.rotTurns, 1)} otáčky, natočeno na ${num(S.gain)} min chodu`, `Rotor: ${num(S.rotTurns, 1)} turns, ${num(S.gain)} min of running gained`]); }); return h('div', { class: 'ctl' }, button(T('shake'), () => { app.S.shake = 2.6; app.S.rotTurns = 0; app.S.gain = 0; app.paused = false; if (app.speed > 1 || app.speed < .1) app.speed = 1; }, 'main'), o); },
+  shake: () => { const o = h('p', { class: 'note' }); watch(() => { const S = app.S; o.textContent = tx([`Rotor: ${num(S.rotTurns, 1)} otáčky, natočeno na ${num(S.gain)} min chodu`, `Rotor: ${num(S.rotTurns, 1)} turns, ${num(S.gain)} min of running gained`]); }); return h('div', { class: 'ctl' }, button(T('shake'), () => { app.S.shake = 2.6; app.S.rotTurns = 0; app.S.gain = 0; app.paused = false; app.stepLeft = 0; if (app.speed > 1 || app.speed < .1) app.speed = 1; }, 'main'), o); },
   wear: () => slider({ label: T('wear'), min: 0, max: 1, step: .01, get: () => app.S.act, set: v => { app.S.act = v; }, fmt: v => num(v * 100) + ' %', ends: [T('rest'), T('lively')] }),
   temp: () => slider({ label: T('temp'), min: -15, max: 45, step: 1, get: () => app.S.temp, set: v => { app.S.temp = v; }, fmt: v => num(v) + ' °C' }),
   oil: () => slider({ label: T('oil'), min: 0, max: 1, step: .01, get: () => app.S.oil, set: v => { app.S.oil = v; }, fmt: v => num(v * 100) + ' %', ends: [T('fresh'), T('old')] }),
@@ -3932,12 +3982,12 @@ const ACTIONS = {
   mass: () => slider({ label: T('mass'), min: .5, max: 1.6, step: .01, get: () => app.S.mass, set: v => { app.S.mass = v; }, fmt: v => num(v * 2.5, 1) + ' kg' }),
   alarmT: () => { const i = h('input', { type: 'time', 'aria-label': T('alarmT'), onchange() { const [a, b] = i.value.split(':').map(Number); if (Number.isFinite(a + b)) { app.S.alarm = (a % 12) * 3600 + b * 60; poke(); } } }); watch(() => { if (document.activeElement !== i) { const t = app.S.alarm; i.value = String(Math.floor(t / 3600)).padStart(2, '0') + ':' + String(Math.floor(t / 60) % 60).padStart(2, '0'); } }); return h('div', { class: 'ctl' }, h('div', { class: 'top', style: 'align-items:center' }, h('span', {}, T('alarmT')), i)); },
   armed: () => toggle({ label: T('alarmon'), get: () => app.S.armed, set: v => { app.S.armed = v; } }),
-  ring: () => h('div', { class: 'ctl' }, button(T('ring'), () => { const S = app.S; S.alarm = ((S.hour / TAU * 43200 - 30) % 43200 + 43200) % 43200; S.armed = true; if (S.aw < app.M.alarmTurns * .2) S.aw = app.M.alarmTurns * .6; app.paused = false; if (app.speed > 1 || app.speed < .1) app.speed = 1; }, 'main')),
+  ring: () => h('div', { class: 'ctl' }, button(T('ring'), () => { const S = app.S; S.alarm = ((S.hour / TAU * 43200 - 30) % 43200 + 43200) % 43200; S.armed = true; if (S.aw < app.M.alarmTurns * .2) S.aw = app.M.alarmTurns * .6; app.paused = false; app.stepLeft = 0; if (app.speed > 1 || app.speed < .1) app.speed = 1; }, 'main')),
   alarmoff: () => h('div', { class: 'ctl' }, button(T('alarmoff'), () => { app.S.armed = false; })),
   alarmwind: () => { const s = slider({ label: T('aspring'), min: 0, max: 1, get: () => app.windShare(app.M.alarmRatchet), set: v => app.windTo(v, app.M.alarmRatchet), done: () => { app.S.awHand = 0; }, fmt: v => num(v * 100) + ' %' }); return h('div', {}, s, h('div', { class: 'ctl' }, holdButton(T('alarmwind'), () => { app.S.awind = 1; }, () => { app.S.awind = 0; }))); },
   comp: () => toggle({ label: T('comp'), get: () => app.S.comp, set: v => { app.S.comp = v; }, help: T('compH') }),
   force: () => h('div', {}, toggle({ label: T('force'), get: () => app.S.force, set: v => { app.S.force = v; }, help: T('forceH') }), forceGraph()),
-  remont: () => h('div', { class: 'ctl' }, button(T('remont'), () => { const S = app.S, left = (1 - S.remU) * 37.5, slow = app.speed < .5, skip = 2 * Math.floor((left - (slow ? 2 : 5)) / 2); if (skip > 0) S.osc += skip; app.paused = false; if (!slow) app.speed = 1; }, 'main'), (() => { const o = h('p', { class: 'note' }); watch(() => { const s = (1 - app.S.remU) * 7.5; o.textContent = tx([['Kolo stojí opřené o háček.', 'Kolíček odtlačuje západku.', 'Kolo se točí a dotahuje pružinu.'], ['The wheel leans on the hook.', 'A pin pushes the detent aside.', 'The wheel turns and rewinds the spring.']][lang][app.S.remState] || '') + ' ' + tx([`Do dalšího dotažení ${num(s, 1)} s.`, `Next rewind in ${num(s, 1)} s.`]); }); return o; })()),
+  remont: () => h('div', { class: 'ctl' }, button(T('remont'), () => { const S = app.S, left = (1 - S.remU) * 37.5, slow = app.speed < .5, skip = 2 * Math.floor((left - (slow ? 2 : 5)) / 2); if (skip > 0) S.osc += skip; app.paused = false; app.stepLeft = 0; if (!slow) app.speed = 1; }, 'main'), (() => { const o = h('p', { class: 'note' }); watch(() => { const s = (1 - app.S.remU) * 7.5; o.textContent = tx([['Kolo stojí opřené o háček.', 'Kolíček odtlačuje západku.', 'Kolo se točí a dotahuje pružinu.'], ['The wheel leans on the hook.', 'A pin pushes the detent aside.', 'The wheel turns and rewinds the spring.']][lang][app.S.remState] || '') + ' ' + tx([`Do dalšího dotažení ${num(s, 1)} s.`, `Next rewind in ${num(s, 1)} s.`]); }); return o; })()),
   goK1: () => h('div', { class: 'ctl' }, h('button', { class: 'btn main', onclick: () => openModel('k1') }, T('goK1'))),
   sea: () => seaChart(), train: () => trainList()
 };
@@ -3953,7 +4003,7 @@ const LABH = { k: ['Krok: jeden úder zblízka', 'Escapement: one beat close up'
 /* ---- close-up of the escapement: the same outlines as in 3D, seen along the arbors ---- */
 const CLOSE = { wheel: '#6f7b88', edge: '#dfe6ee', body: '#47525e', ruby: '#e2496a', pin: '#eef2f6', graham: '#9fc0e8', verge: '#a9e6f2', hold: '#ff9b6b', push: '#8fe0a8' };
 function closeUp() {
-  let nook = {}; const W = 340, H = 226, c = h('canvas', { class: 'chart closeup', width: W * 2, height: H * 2, role: 'img', 'aria-label': T('close') }), g = c.getContext('2d'), poly = (q, fill, line, w) => { g.beginPath(); q.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = fill; g.fill(); if (line) { g.strokeStyle = line; g.lineWidth = w; g.stroke(); } };
+  let nook = {}; const W = 340, H = 226, c = h('canvas', { class: 'chart closeup', width: W * 2, height: H * 2, role: 'img', 'aria-label': T('closeUp') }), g = c.getContext('2d'), poly = (q, fill, line, w) => { g.beginPath(); q.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = fill; g.fill(); if (line) { g.strokeStyle = line; g.lineWidth = w; g.stroke(); } };
   const text = (t, x, y, col = '#a3adb8', al = 'left', size = 11.5) => { g.font = size + 'px system-ui,sans-serif'; g.textAlign = al; g.fillStyle = col; g.fillText(t, x, y); };
   const arrow = (x, y, a, len, col, w = 2.6) => { const e = [x + Math.cos(a) * len, y + Math.sin(a) * len]; g.strokeStyle = g.fillStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(e[0] - Math.cos(a) * 5, e[1] - Math.sin(a) * 5); g.stroke(); g.beginPath(); g.moveTo(...e); for (const s of [-1, 1]) g.lineTo(e[0] - Math.cos(a + s * .48) * 9, e[1] - Math.sin(a + s * .48) * 9); g.fill(); };
   const arc = (x, y, r, a0, a1, col) => { g.strokeStyle = col; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, r, a0, a1, a1 < a0); g.stroke(); const s = Math.sign(a1 - a0), e = [x + r * Math.cos(a1), y + r * Math.sin(a1)], d = a1 + s * Math.PI / 2; g.fillStyle = col; g.beginPath(); g.moveTo(e[0] + Math.cos(d) * 7, e[1] + Math.sin(d) * 7); for (const k of [-1, 1]) g.lineTo(e[0] + Math.cos(a1) * 5 * k, e[1] + Math.sin(a1) * 5 * k); g.fill(); };
@@ -4035,13 +4085,22 @@ const glow = l => { app.glow = l ? new Set(l) : ui.tab === 'guide' && step().g ?
 const tour = () => TOURS[app.modelId], step = () => tour()[ui.step];
 
 /* ---- choosing a clock ---- */
+const validModel = id => Object.prototype.hasOwnProperty.call(MODELS, id);
+let pendingModel;
 function openModel(id, at = 0, tab) {
-  if (!MODELS[id]) id = 'manual'; const first = !app.models[id]; $('msg').hidden = !first; $('msgText').textContent = T('loading'); if (tab) ui.tab = tab;
+  clearTimeout(pendingModel);
+  if (!validModel(id)) id = 'manual'; const first = !app.models[id]; $('msg').hidden = !first; $('msgText').textContent = T('loading');
   const go = () => {
-    app.load(id); app.S.windCmd = app.S.setCmd = app.S.windHand = app.S.awind = app.S.awHand = 0; ui.step = clamp(at, 0, TOURS[id].length - 1); trace = []; traceY = 0; $('msg').hidden = true; ui.ready = true; if (reduced && id === 'auto') app.S.act = 0; fit(true); app.view(MODELS[id].home, true); app.pace.start(paceId()); app.pace.skip = 3; /* the first pictures of a clock take longer than all others */ app.R.level = app.pace.level; closeCard(); buildAll(); if (ui.tab === 'guide') applyStep(true); else freeRoam();
+    pendingModel = null;
+    const keepFocus = $('models').contains(document.activeElement);
+    app.load(id); if (tab) ui.tab = tab; app.S.windCmd = app.S.setCmd = app.S.windHand = app.S.awind = app.S.awHand = 0; app.pose(); ui.step = clamp(at, 0, TOURS[id].length - 1); trace = []; traceY = traceN = 0; $('msg').hidden = true; ui.ready = true; if (reduced && id === 'auto') app.S.act = 0; fit(true); app.view(MODELS[id].home, true); app.pace.start(paceId()); app.pace.skip = 3; /* the first pictures of a clock take longer than all others */ app.R.level = app.pace.level; closeCard();
+    $('tip').hidden = true; app.canvas.classList.remove('hot'); $('body').scrollTop = 0;
+    if (ui.tab !== 'guide') freeRoam();
+    buildAll(ui.tab !== 'guide'); if (ui.tab === 'guide') applyStep(true); else paintHash();
+    if (keepFocus) $('models').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
     store.set('model', id);
   };
-  if (first) setTimeout(go, 30); else go();
+  if (first) pendingModel = setTimeout(go, 30); else go();
 }
 /* Every view keeps the moving parts as fine as this device manages there. The side with the dial is remembered on its own (only the hands move there, so it can be
    drawn much finer than the wheels on the other side), and so are hidden layers and every step of the zoom. */
@@ -4050,7 +4109,7 @@ function flowId() { const g = app.cam.g, l = app.layers; return app.modelId + (M
 function tune(anew) {
   const f = flowId(), p = paceId(); if (anew || app.flow.id !== f) { app.flow.start(f); app.R.flow = app.flow.level; } else app.flow.stirred = true; if (app.pace.id !== p) { app.pace.follow(p); app.R.level = app.pace.level; }
 }
-function freeRoam() { ui.names = null; app.focus = null; app.glow = null; app.hidden.clear(); app.layers = { ...MODELS[app.modelId].layers }; app.explodeGoal = 0; app.colorsGoal = 0; app.speed = 1; app.paused = false; app.S.pullGoal = 0; tune(true); paintLegend(); poke(); }
+function freeRoam() { ui.names = null; app.focus = null; app.glow = null; app.hidden.clear(); app.layers = { ...MODELS[app.modelId].layers }; app.explodeGoal = 0; app.colorsGoal = 0; app.speed = 1; app.paused = false; app.stepLeft = 0; app.S.pullGoal = 0; tune(true); paintLegend(); poke(); }
 
 /* ---- guide ---- */
 function applyStep(first) {
@@ -4069,12 +4128,22 @@ const LAYER_KINDS = ['dial', 'bridge', 'plate', 'cover', 'rotor', 'keys', 'case'
 function partsBody() {
   const M = app.M, seen = new Set(), by = {}; for (const p of M.parts) if (p.info && INFO[p.info] && !seen.has(p.info)) { seen.add(p.info); (by[p.group] ||= []).push(p.info); } const kinds = LAYER_KINDS.filter(k => M.parts.some(p => p.kind === k));
   const list = GROUP_ORDER.filter(g => by[g]).map(g => [h('p', { class: 'gname' }, dot(g), tx(GROUP_NAMES[g])), h('div', { class: 'list' }, by[g].map(k => { const b = h('button', { onclick: () => select(k, true), onpointerenter: () => glow([k]), onpointerleave: () => glow(null) }, tx(INFO[k][0])); watch(() => { b.setAttribute('aria-pressed', app.selected === k); b.classList.toggle('gone', app.hidden.has(k)); }); return b; }))]);
-  const all = button(T('showall'), () => { showAll(); }); watch(() => { all.disabled = !app.focus && !app.hidden.size; });
+  const all = button(T('showall'), showAll); watch(() => { all.disabled = !hasHidden(); });
   return [h('h2', {}, tx(MODEL_TEXT[app.modelId].name)), h('p', { class: 'sub' }, tx(MODEL_TEXT[app.modelId].sub)), h('h3', {}, T('layers')), ...kinds.map(k => h('div', { class: 'layer' }, h('span', {}, T('L_' + k)), segment({ bare: true, label: T('L_' + k), options: [['show', T('show')], ['ghost', T('ghost')], ['hide', T('off')]], get: () => app.layers[k] || 'show', set: v => { app.layers[k] = v; } }))), h('h3', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px' }, T('parts'), all), ...list.flat()];
 }
-function showAll() { app.focus = null; app.hidden.clear(); app.glow = null; poke(); refresh(); }
+function hasHidden() { return !!app.focus || app.hidden.size > 0 || Object.values(app.layers).some(v => v !== 'show'); }
+function showAll() {
+  app.focus = null; app.hidden.clear(); app.glow = null; app.layers = { ...MODELS[app.modelId].layers };
+  if (app.selected) card(app.selected); poke(); refresh();
+}
+function hidePart(info) {
+  app.hidden.add(info);
+  for (const p of app.M.parts) if (p.info === info) app.hidden.add(p.id);
+  if (app.focus && app.focus.size === 1 && app.focus.has(info)) app.focus = null;
+  closeCard();
+}
 function select(info, fly) {
-  if (!INFO[info]) return; const M = app.M, parts = M.parts.filter(p => p.info === info); app.selected = info; parts.forEach(p => { if (app.layers[p.kind] === 'hide') app.layers[p.kind] = 'show'; }); app.hidden.delete(info); if (app.focus && !parts.some(p => app.focus.has(p.id) || app.focus.has(p.info))) app.focus = null;
+  if (!INFO[info]) return; const M = app.M, parts = M.parts.filter(p => p.info === info); app.selected = info; parts.forEach(p => { app.hidden.delete(p.id); if (app.layers[p.kind] === 'hide') app.layers[p.kind] = 'show'; }); app.hidden.delete(info); if (app.focus && !parts.some(p => app.focus.has(p.id) || app.focus.has(p.info))) app.focus = null;
   if (fly) flyTo(info, false); card(info); refresh(); poke();
 }
 function flyTo(info, close) {
@@ -4083,7 +4152,7 @@ function flyTo(info, close) {
 }
 function card(info) {
   const [name, does, without] = INFO[info], c = $('card'), iso = app.focus && app.focus.size === 1 && app.focus.has(info), g = groupOf(info); $('hint').style.opacity = 0;
-  c.replaceChildren(h('div', { class: 'group' }, dot(g), tx(GROUP_NAMES[g])), h('h3', {}, tx(name)), h('p', {}, tx(does)), ...(tx(without) ? [h('p', { class: 'no' }, h('b', {}, T('without') + ': '), tx(without))] : []), h('div', { class: 'row' }, button(T('look'), () => flyTo(info, true)), button(iso ? T('showall') : T('isolate'), () => { app.focus = iso ? null : new Set([info]); card(info); }), button(T('hide'), () => { app.hidden.add(info); app.M.parts.forEach(p => { if (p.info === info) app.hidden.add(p.id); }); closeCard(); })), h('button', { class: 'icon x', 'aria-label': T('close'), onclick: closeCard }, icon('close'))); c.hidden = false;
+  c.replaceChildren(h('div', { class: 'group' }, dot(g), tx(GROUP_NAMES[g])), h('h3', {}, tx(name)), h('p', {}, tx(does)), ...(tx(without) ? [h('p', { class: 'no' }, h('b', {}, T('without') + ': '), tx(without))] : []), h('div', { class: 'row' }, button(T('look'), () => flyTo(info, true)), button(iso ? T('showall') : T('isolate'), () => { if (iso) return showAll(); app.focus = new Set([info]); card(info); }), button(T('hide'), () => hidePart(info))), h('button', { class: 'icon x', 'aria-label': T('close'), onclick: closeCard }, icon('close'))); c.hidden = false;
 }
 function closeCard() { $('card').hidden = true; if (app.selected) { app.selected = null; poke(); refresh(); } }
 
@@ -4091,28 +4160,48 @@ function closeCard() { $('card').hidden = true; if (app.selected) { app.selected
 function labBody() {
   const id = app.modelId; return [h('h2', {}, tx(MODEL_TEXT[id].name)), h('p', { class: 'sub' }, tx(MODEL_TEXT[id].sub)), ...LAB[id].flatMap(([k, list]) => [h('h3', {}, tx(LABH[k])), ...list.map(a => ACTIONS[a]())]), button(T('reset'), resetState), h('details', {}, h('summary', {}, T('about')), h('p', {}, T('aboutT')), h('p', {}, T('keysT')))];
 }
-function resetState() { const M = app.M, old = app.S; app.S = M.S = app.newState(M); app.S.tod0 = old.tod0; app.setWind(.8); if (reduced && app.S.act !== undefined) app.S.act = 0; Object.assign(sea, { err: 10, days: 40, lat: 0 }); trace = []; app.speed = 1; app.paused = false; buildPanel(); poke(); }
+function resetState() { const M = app.M, old = app.S; app.S = M.S = app.newState(M); app.S.tod0 = old.tod0; app.setWind(.8); if (reduced && app.S.act !== undefined) app.S.act = 0; Object.assign(sea, { err: 10, days: 40, lat: 0 }); trace = []; traceY = traceN = 0; app.speed = 1; app.paused = false; app.stepLeft = 0; buildPanel(); poke(); }
 function buildPanel() {
-  watchers = []; const keep = $('body').scrollTop, tabs = [['guide', T('guide')], ['parts', T('parts')], ['lab', T('lab')]];
-  $('tabs').replaceChildren(...tabs.map(([k, t]) => h('button', { role: 'tab', 'aria-selected': ui.tab === k, onclick: () => setTab(k) }, t))); $('body').replaceChildren(...(ui.tab === 'guide' ? guideBody() : ui.tab === 'parts' ? partsBody() : labBody())); $('nav').hidden = ui.tab !== 'guide'; if (ui.tab === 'guide') $('nav').replaceChildren(...guideNav()); $('body').scrollTop = keep; refresh();
+  watchers = [];
+  const body = $('body'), keep = body.scrollTop, tabs = [['guide', T('guide')], ['parts', T('parts')], ['lab', T('lab')]], legend = $('legend');
+  const active = document.activeElement, inTabs = $('tabs').contains(active), nav = $('nav'), at = Array.from(nav.children).indexOf(active);
+  $('tabs').replaceChildren(...tabs.map(([k, t], i) => h('button', {
+    role: 'tab', id: 'tab-' + k, 'aria-selected': ui.tab === k, 'aria-controls': 'body', tabIndex: ui.tab === k ? 0 : -1,
+    onclick: () => setTab(k), onkeydown(e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const n = tabs.length, next = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+      if (next !== undefined) { e.preventDefault(); setTab(tabs[next][0]); }
+    }
+  }, t)));
+  body.setAttribute('aria-labelledby', 'tab-' + ui.tab);
+  body.replaceChildren(...(ui.tab === 'guide' ? guideBody() : ui.tab === 'parts' ? partsBody() : labBody()));
+  placeLegend(legend);
+  nav.hidden = ui.tab !== 'guide'; if (!nav.hidden) nav.replaceChildren(...guideNav());
+  if (inTabs) $('tab-' + ui.tab).focus({ preventScroll: true });
+  else if (at > 0 && !nav.hidden) (nav.children[at].disabled ? nav.lastElementChild : nav.children[at]).focus({ preventScroll: true });
+  body.scrollTop = keep; paintBar();
 }
 function setTab(k) { if (k === ui.tab) return; const was = ui.tab; ui.tab = k; $('body').scrollTop = 0; if (k === 'guide') return applyStep(); if (was === 'guide') { freeRoam(); app.view({ ...MODELS[app.modelId].home }, reduced); } buildPanel(); paintHash(); }
 
 /* ---- header and transport bar ---- */
-let bar = {};
-function buildAll() {
+const bar = {};
+function buildAll(panel = true) {
   document.documentElement.lang = lang ? 'en' : 'cs'; document.title = T('title'); $('title').textContent = T('title'); $('models').setAttribute('aria-label', tx(['Typ hodin', 'Type of clock'])); $('gl').setAttribute('aria-label', tx(['Trojrozměrný model hodinového stroje', 'Three-dimensional model of the movement']));
-  $('models').replaceChildren(...Object.keys(MODELS).map(id => h('button', { 'aria-pressed': id === app.modelId, title: tx(MODEL_TEXT[id].sub), onclick: () => { if (id !== app.modelId) openModel(id); } }, tx(MODEL_TEXT[id].name)))); const on = $('models').querySelector('[aria-pressed=true]'); if (on && $('models').scrollWidth > $('models').clientWidth) $('models').scrollLeft = on.offsetLeft - 20;
+  $('models').replaceChildren(...Object.keys(MODELS).map(id => h('button', { 'aria-pressed': id === app.modelId, title: tx(MODEL_TEXT[id].sub), onclick: () => { if (id !== app.modelId || pendingModel) openModel(id); } }, tx(MODEL_TEXT[id].name)))); const on = $('models').querySelector('[aria-pressed=true]'); if (on && $('models').scrollWidth > $('models').clientWidth) $('models').scrollLeft = on.offsetLeft - 20;
   $('bLang').textContent = lang ? 'Česky' : 'English'; paintSound(); const mk = (ic, label, fn) => h('button', { class: 'icon', 'aria-label': label, title: label, onclick: fn }, icon(ic), h('span', { class: 'txt' }, label));
-  bar.play = h('button', { class: 'icon play', onclick: togglePlay }); bar.step = mk('step', T('step'), () => { app.step(1, app.M.bph < 9000 ? 1 : .9); paintBar(); }); bar.speed = h('input', { type: 'range', min: 0, max: SPEEDS.length - 1, step: 1, 'aria-label': T('speed'), oninput() { app.speed = SPEEDS[+bar.speed.value]; app.paused = false; paintBar(); } }); bar.sout = h('output'); bar.ex = h('input', { type: 'range', min: 0, max: 1, step: .01, 'aria-label': T('explode'), oninput() { app.explodeGoal = +bar.ex.value; poke(); paintBar(); } });
-  bar.labels = mk('labels', T('labels'), () => { if (ui.names && !ui.labels) ui.names = null; else ui.labels = !ui.labels; paintBar(); poke(); }); bar.colors = mk('colors', T('colors'), () => { app.colorsGoal = app.colorsGoal ? 0 : 1; paintLegend(); paintBar(); poke(); }); bar.view = h('select', { 'aria-label': T('views'), onchange() { viewPreset(bar.view.value); bar.view.selectedIndex = 0; } }, h('option', { value: '' }, T('views')), ['vHome', 'vBack', 'vDial', 'vSide', 'vEsc', 'vOsc'].map(k => h('option', { value: k }, T(k))));
+  bar.play = h('button', { class: 'icon play', onclick: togglePlay }); bar.step = mk('step', T('step'), () => { app.step(1, app.M.bph < 9000 ? 1 : .9); paintBar(); }); bar.speed = h('input', { type: 'range', min: 0, max: SPEEDS.length - 1, step: 1, 'aria-label': T('speed'), oninput() { app.speed = SPEEDS[+bar.speed.value]; app.paused = false; app.stepLeft = 0; paintBar(); } }); bar.sout = h('output'); bar.ex = h('input', { type: 'range', min: 0, max: 1, step: .01, 'aria-label': T('explode'), oninput() { app.explodeGoal = +bar.ex.value; poke(); paintBar(); } });
+  bar.labels = mk('labels', T('labels'), () => { ui.labels = !(ui.labels || ui.names); ui.names = null; placeLegend($('legend')); paintBar(); poke(); }); bar.colors = mk('colors', T('colors'), () => { app.colorsGoal = app.colorsGoal ? 0 : 1; paintLegend(); paintBar(); poke(); }); bar.view = h('select', { 'aria-label': T('views'), onchange() { viewPreset(bar.view.value); bar.view.selectedIndex = 0; } }, h('option', { value: '' }, T('views')), ['vHome', 'vBack', 'vDial', 'vSide', 'vEsc', 'vOsc'].map(k => h('option', { value: k }, T(k))));
   $('bar').setAttribute('aria-label', tx(['Přehrávání a zobrazení', 'Playback and display'])); $('bar').replaceChildren(h('div', { class: 'grp' }, bar.play, bar.step), h('label', {}, h('span', { class: 'txt' }, T('speed')), bar.speed, bar.sout), h('label', {}, T('explode'), bar.ex), h('div', { class: 'grp' }, bar.labels, bar.colors, bar.view));
-  $('hint').textContent = matchMedia('(pointer:coarse)').matches ? T('hintT') : T('hint'); buildRead(); buildLabels(); buildPanel(); paintLegend();
+  $('hint').textContent = matchMedia('(pointer:coarse)').matches ? T('hintT') : T('hint'); buildRead(); buildLabels(); if (panel) { buildPanel(); paintLegend(); }
 }
 function paintBar() {
-  if (!bar.play || !app.S) return; const p = app.paused; if (bar.wasP !== p || !bar.play.firstChild) { bar.play.replaceChildren(icon(p ? 'play' : 'pause')); const t = T(p ? 'play' : 'pause'); bar.play.setAttribute('aria-label', t); bar.play.title = t; bar.wasP = p; } const i = nearSpeed(app.speed); if (+bar.speed.value !== i) bar.speed.value = i; bar.speed.style.setProperty('--p', i / (SPEEDS.length - 1) * 100 + '%'); const t = p ? tx(['pozastaveno', 'paused']) : fmtSpeed(app.speed); if (bar.sout.textContent !== t) bar.sout.textContent = t; if (!bar.ex.matches(':active')) bar.ex.value = app.explodeGoal; bar.ex.style.setProperty('--p', app.explodeGoal * 100 + '%'); bar.labels.setAttribute('aria-pressed', ui.labels || !!ui.names); bar.colors.setAttribute('aria-pressed', !!app.colorsGoal);
+  if (!bar.play || !app.S) return; const p = app.paused; if (bar.wasP !== p || !bar.play.firstChild) { bar.play.replaceChildren(icon(p ? 'play' : 'pause')); const t = T(p ? 'play' : 'pause'); bar.play.setAttribute('aria-label', t); bar.play.title = t; bar.wasP = p; } const i = nearSpeed(app.speed); if (+bar.speed.value !== i) bar.speed.value = i; bar.speed.style.setProperty('--p', i / (SPEEDS.length - 1) * 100 + '%'); const speed = fmtSpeed(app.speed), t = p ? tx(['pozastaveno', 'paused']) : speed; if (bar.sout.textContent !== t) bar.sout.textContent = t; if (bar.speed.getAttribute('aria-valuetext') !== speed) bar.speed.setAttribute('aria-valuetext', speed); if (!bar.ex.matches(':active')) bar.ex.value = app.explodeGoal; bar.ex.style.setProperty('--p', app.explodeGoal * 100 + '%'); bar.labels.setAttribute('aria-pressed', ui.labels || !!ui.names); bar.colors.setAttribute('aria-pressed', !!app.colorsGoal);
 }
 function togglePlay() { app.paused = !app.paused; app.stepLeft = 0; paintBar(); poke(); }
+function placeLegend(legend) {
+  if (ui.compact.matches || ui.labels || ui.names) $('body').querySelector('h2').after(legend);
+  else if (legend.parentNode !== $('stage')) $('stage').insertBefore(legend, $('hint'));
+}
 function paintLegend() { const l = $('legend'); l.hidden = !app.colorsGoal; if (l.hidden) return; const used = new Set(app.M.parts.map(p => p.group)); l.replaceChildren(...GROUP_ORDER.filter(g => used.has(g)).map(g => h('div', {}, tx(GROUP_NAMES[g]), dot(g)))); }
 const CLOSEUP = { manual: { vEsc: [6, 16, 27], vOsc: [-12, 34, 34] }, auto: { vEsc: [6, 16, 27], vOsc: [-12, 34, 34] }, pendulum: { vEsc: [180, 4, 190], vOsc: [160, 5, 520] }, alarm: { vEsc: [4, 14, 85], vOsc: [4, 20, 110] }, k1: { vEsc: [-62, 14, 70], vOsc: [-12, 36, 150] } };
 function viewPreset(k) {
@@ -4122,24 +4211,72 @@ function viewPreset(k) {
 
 /* ---- readouts on the picture ---- */
 let readers = [];
-function buildRead() { const M = app.M, item = (label, f) => { const b = h('b'); readers.push(() => { const [t, bad] = f(); if (b.textContent !== t) b.textContent = t; b.className = bad ? 'bad' : ''; }); return h('div', {}, h('span', {}, label), b); }; readers = []; $('read').replaceChildren(item(tx(['Čas', 'Time']), () => [fmtClock(app.shown(), app.speed <= 60)]), item(T('rate'), () => app.S.running ? [fmtRate(app.S.rate), Math.abs(app.S.rate) > 90] : [T('stopped'), true]), item(T('amp'), () => [num(app.S.amp, M.esc.type === 'pendulum' ? 1 : 0) + '°', app.S.amp < M.amp.min * 1.15]), item(T('freq'), () => [num(M.bph) + '/h']), item(T('reserve'), () => { const v = app.wound() * M.power.hoursPerTurn; return [fmtHours(v), v < 2]; })); }
+function buildRead() { const M = app.M, item = (label, f) => { const b = h('b'), paint = () => { const [t, bad] = f(); if (b.textContent !== t) b.textContent = t; b.classList.toggle('bad', !!bad); }; readers.push(paint); paint(); return h('div', {}, h('span', {}, label), b); }; readers = []; $('read').replaceChildren(item(tx(['Čas', 'Time']), () => [fmtClock(app.shown(), app.speed <= 60)]), item(T('rate'), () => app.S.running ? [fmtRate(app.S.rate), Math.abs(app.S.rate) > 90] : [T('stopped'), true]), item(T('amp'), () => [num(app.S.amp, M.esc.type === 'pendulum' ? 1 : 0) + '°', app.S.amp < M.amp.min * 1.15]), item(T('freq'), () => [num(M.bph) + '/h']), item(T('reserve'), () => { const v = app.wound() * M.power.hoursPerTurn; return [fmtHours(v), v < 2]; })); }
 
 /* ---- labels with leader lines; a small id picture tells what is really visible ---- */
-let marks = [];
-function buildLabels() { const box = $('labels'), pic = box.querySelector('svg'); pic.replaceChildren(); box.querySelectorAll('button').forEach(b => b.remove()); const ns = t => pic.appendChild(document.createElementNS('http://www.w3.org/2000/svg', t)); marks = MODEL_TEXT[app.modelId].labels.map(k => { const b = h('button', { onclick: () => select(k), onpointerenter: () => glow([k]), onpointerleave: () => glow(null) }, tx(INFO[k][0])), m = { k, b, ln: ns('line'), dt: ns('circle'), ids: new Set(app.M.parts.filter(p => p.info === k).map(p => p.n)), on: false, w: 0 }; m.dt.setAttribute('r', 3); box.append(b); m.w = 0; for (const e of [b, m.ln, m.dt]) e.style.display = 'none'; return m; }); }
+let marks = [], scanned = null, settling = false;
+function buildLabels() { scanned = null; const box = $('labels'), pic = box.querySelector('svg'); pic.replaceChildren(); box.querySelectorAll('button').forEach(b => b.remove()); const ns = t => pic.appendChild(document.createElementNS('http://www.w3.org/2000/svg', t)); marks = MODEL_TEXT[app.modelId].labels.map(k => { const b = h('button', { title: tx(INFO[k][0]), onclick: () => select(k), onpointerenter: () => glow([k]), onpointerleave: () => glow(null) }, tx(INFO[k][0])), m = { k, b, ln: ns('line'), dt: ns('circle'), ids: new Set(app.M.parts.filter(p => p.info === k).map(p => p.n)), on: false, w: 0 }; m.dt.setAttribute('r', 3); box.append(b); m.w = 0; for (const e of [b, m.ln, m.dt]) e.style.display = 'none'; return m; }); }
 let scanAt = 0;
 function paintLabels(dt, now) {
-  const box = $('labels'), some = ui.labels ? null : ui.names; box.hidden = !ui.labels && !some; if (box.hidden || !app.R.VP || !app.list) return; const W = app.canvas.clientWidth, H = app.canvas.clientHeight, small = W < 620;
-  if (now - scanAt > Math.max(140, app.gap * 6)) { scanAt = now; const sw = 240; app.R.scan(app.list, sw, Math.max(40, Math.round(sw * H / W)), { sw, sh: Math.max(40, Math.round(sw * H / W)), M: app.M }); }
+  const box = $('labels'), some = ui.labels ? null : ui.names, hidden = !ui.labels && !some;
+  if (box.hidden !== hidden) box.hidden = hidden;
+  if (hidden) { scanned = null; return; }
+  const W = app.canvas.clientWidth, H = app.canvas.clientHeight, small = W < 620;
+  if (!W || !H || !app.R.VP || !app.list) return;
+  /* A paused clock keeps the same list until the view or the visible parts change. */
+  if (scanned !== app.list && now - scanAt > Math.max(140, app.gap * 6) && !app.R.waits('scan')) {
+    scanAt = now; scanned = app.list;
+    const sw = 240, sh = Math.max(40, Math.round(sw * H / W));
+    app.R.scan(scanned, sw, sh, { sw, sh, M: app.M });
+  }
   const got = app.R.heard('scan');
   if (got && got.about.M === app.M) {
-    const { px, about: { sw, sh } } = got, hits = new Map(marks.map(m => [m, null])), owner = new Map(); marks.forEach(m => { m.ids.forEach(i => owner.set(i, m)); m.n = m.sx = m.sy = 0; m.best = 1e9; const p = app.M.parts.find(q => q.info === m.k && q.label) || app.M.parts.find(q => q.info === m.k), l = M4.apply(p.home, p.label), e = app.explode * p.ex * (app.M.exScale || app.M.radius * .42), q = app.project([l[0], l[1], l[2] + e]); m.want = [q[0] / W * sw, (1 - q[1] / H) * sh]; });
+    const { px, about: { sw, sh } } = got, owner = new Map(); marks.forEach(m => { m.ids.forEach(i => owner.set(i, m)); m.n = m.sx = m.sy = 0; m.best = 1e9; const p = app.M.parts.find(q => q.info === m.k && q.label) || app.M.parts.find(q => q.info === m.k), l = M4.apply(p.home, p.label), e = app.explode * p.ex * (app.M.exScale || app.M.radius * .42), q = app.project([l[0], l[1], l[2] + e]); m.want = [q[0] / W * sw, (1 - q[1] / H) * sh]; });
     for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { const i = (y * sw + x) * 4, id = px[i] | px[i + 1] << 8; if (!id) continue; const m = owner.get(id); if (!m) continue; m.n++; const inside = x > 0 && y > 0 && x < sw - 1 && y < sh - 1 && px[i - 4] === px[i] && px[i + 4] === px[i] && px[i - sw * 4] === px[i] && px[i + sw * 4] === px[i], d = (x - m.want[0]) ** 2 + (y - m.want[1]) ** 2 + (inside ? 0 : 300); if (d < m.best) { m.best = d; m.sx = x; m.sy = y; } }
-    const vis = marks.filter(m => m.n > 7 && (!some || some.has(m.k))).sort((a, b) => b.n - a.n).slice(0, small ? 8 : 18); marks.forEach(m => { const v = vis.includes(m); if (v) { const g = [(m.sx + .5) / sw * W, (1 - (m.sy + .5) / sh) * H]; m.goal = g; if (!m.on) m.a = g.slice(); } m.on = v; }); if (!vis.length) { marks.forEach(m => hide(m)); return; }
-    const sides = [[], []], mid = vis.reduce((s, m) => s + m.goal[0], 0) / vis.length; vis.sort((a, b) => a.goal[0] - b.goal[0]).forEach((m, i) => sides[i < vis.length / 2 ? 0 : 1].push(m)); const gap = small ? 26 : 29, top = small ? 58 : 46, cardH = $('card').hidden || getComputedStyle($('card')).position === 'fixed' ? 0 : $('card').offsetHeight + 22;
-    sides.forEach((l, s) => { const bottom = H - (!s && cardH ? cardH : small && s ? 150 : 26); l.sort((a, b) => a.goal[1] - b.goal[1]); let y = top; l.forEach(m => { m.y = y = Math.max(y, m.goal[1] - 11); y += gap; }); let over = l.length ? l[l.length - 1].y + 23 - bottom : 0; if (over > 0) for (let i = l.length - 1, lim = bottom - 23; i >= 0; i--) { l[i].y = Math.min(l[i].y, lim); lim = l[i].y - gap; } const edge = s ? small ? W - 8 : Math.min(W - 10, Math.max(...l.map(m => m.goal[0]), mid) + 150) : small ? 8 : Math.max(10, Math.min(...l.map(m => m.goal[0]), mid) - 150); l.forEach(m => { m.b.style.display = ''; m.w = m.b.offsetWidth; m.side = s; m.x = s ? Math.min(W - 10 - m.w, edge - m.w + (small ? 0 : 40)) : Math.max(10, edge - (small ? 0 : 40)); }); });
+    /* Keep labels between the readout and the controls, including when either wraps to another row. */
+    const gap = small ? 26 : 29, read = $('read'), top = read.offsetTop + read.offsetHeight + 6;
+    const tools = $('bar').lastElementChild, card = $('card');
+    const cardH = !card.hidden && getComputedStyle(card).position !== 'fixed' ? card.offsetHeight + 22 : 0;
+    const toolsH = getComputedStyle(tools).position === 'absolute' ? tools.offsetHeight + 14 : 0;
+    const bottom = [H - Math.max(12, cardH, tools.offsetWidth > W / 2 ? toolsH : 0), H - Math.max(12, toolsH)];
+    const rows = bottom.map(y => Math.max(0, Math.floor((y - top - 23) / gap) + 1));
+    const vis = marks.filter(m => m.n > 7 && (!some || some.has(m.k))).sort((a, b) => b.n - a.n).slice(0, Math.min(small ? 8 : 18, rows[0] + rows[1]));
+    for (const m of marks) {
+      if (!vis.includes(m)) { if (m.on) hide(m); m.on = false; continue; }
+      m.goal = [(m.sx + .5) / sw * W, (1 - (m.sy + .5) / sh) * H];
+      if (!m.on) m.a = m.goal.slice();
+      m.on = true; m.b.style.display = '';
+    }
+    if (!vis.length) return;
+    const mid = vis.reduce((s, m) => s + m.goal[0], 0) / vis.length;
+    const left = clamp(Math.ceil(vis.length / 2), vis.length - rows[1], rows[0]);
+    vis.sort((a, b) => a.goal[0] - b.goal[0]);
+    [vis.slice(0, left), vis.slice(left)].forEach((l, side) => {
+      if (!l.length) return;
+      l.sort((a, b) => a.goal[1] - b.goal[1]);
+      let y = top;
+      for (const m of l) { m.y = Math.max(y, m.goal[1] - 11); y = m.y + gap; }
+      for (let i = l.length - 1, limit = bottom[side] - 23; i >= 0; i--) { l[i].y = Math.min(l[i].y, limit); limit = l[i].y - gap; }
+      const xs = l.map(m => m.goal[0]), edge = side ? Math.max(...xs, mid) + 190 : Math.min(...xs, mid) - 190;
+      for (const m of l) {
+        m.w = m.b.offsetWidth; m.side = side;
+        m.x = side ? Math.min(W - 10, small ? W : edge) - m.w : Math.max(10, small ? 0 : edge);
+      }
+    });
+    settling = true;
   }
-  const k = 1 - Math.exp(-dt * 14); for (const m of marks) { if (!m.on || m.x === undefined) { hide(m); continue; } if (!m.p) m.p = [m.x, m.y]; for (let i = 0; i < 2; i++) { m.a[i] += (m.goal[i] - m.a[i]) * k; m.p[i] += ((i ? m.y : m.x) - m.p[i]) * k; } m.b.style.display = m.ln.style.display = m.dt.style.display = ''; m.b.style.transform = `translate(${m.p[0].toFixed(1)}px,${m.p[1].toFixed(1)}px)`; const sx = m.side ? m.p[0] : m.p[0] + m.w; m.ln.setAttribute('x1', sx.toFixed(1)); m.ln.setAttribute('y1', (m.p[1] + 11.5).toFixed(1)); m.ln.setAttribute('x2', m.a[0].toFixed(1)); m.ln.setAttribute('y2', m.a[1].toFixed(1)); m.dt.setAttribute('cx', m.a[0].toFixed(1)); m.dt.setAttribute('cy', m.a[1].toFixed(1)); m.b.classList.toggle('on', app.selected === m.k); }
+  if (!settling) return;
+  settling = false;
+  const k = 1 - Math.exp(-dt * 14);
+  for (const m of marks) {
+    if (!m.on) continue;
+    if (!m.p) m.p = [m.x, m.y];
+    for (let i = 0; i < 2; i++) {
+      const da = m.goal[i] - m.a[i], dp = (i ? m.y : m.x) - m.p[i];
+      if (Math.abs(da) + Math.abs(dp) > .05) settling = true;
+      m.a[i] += da * k; m.p[i] += dp * k;
+    }
+    m.ln.style.display = m.dt.style.display = ''; m.b.style.transform = `translate(${m.p[0].toFixed(1)}px,${m.p[1].toFixed(1)}px)`; const sx = m.side ? m.p[0] : m.p[0] + m.w; m.ln.setAttribute('x1', sx.toFixed(1)); m.ln.setAttribute('y1', (m.p[1] + 11.5).toFixed(1)); m.ln.setAttribute('x2', m.a[0].toFixed(1)); m.ln.setAttribute('y2', m.a[1].toFixed(1)); m.dt.setAttribute('cx', m.a[0].toFixed(1)); m.dt.setAttribute('cy', m.a[1].toFixed(1)); m.b.classList.toggle('on', app.selected === m.k); }
 }
 const hide = m => { m.b.style.display = m.ln.style.display = m.dt.style.display = 'none'; m.p = null; };
 
@@ -4186,13 +4323,16 @@ function input() {
      so a part stays chosen until it has not been seen there for .4 seconds. */
   let seen = { x: 0, y: 0, t: 0 };
   input.hover = now => {
-    const got = app.R.pointed(), side = app.R.found(); if (got && got.at) hit = got; else if (got) { if (hit && !hit.beside) hit = null; if (got.M === app.M) app.R.seek(app.list, got.x, got.y, { M: app.M }); } if (side && !(hit && !hit.beside)) hit = side.at && side; if (!hoverXY || pts.size) return; if (now - last > Math.max(70, app.gap * 4)) { last = now; ask(hoverXY); } if (!got || got.M !== app.M) return;
+    const got = app.R.pointed(), side = app.R.found(); if (got && got.at) hit = got; else if (got) { if (hit && !hit.beside) hit = null; if (got.M === app.M) app.R.seek(app.list, got.x, got.y, { M: app.M }); } if (side && !(hit && !hit.beside)) hit = side.at && side; if (!hoverXY || pts.size) return;
+    if (!app.calm) seen.xy = null;
+    if (hoverXY !== seen.xy && now - last > Math.max(70, app.gap * 4)) { last = now; ask(hoverXY); }
+    if (!got || got.M !== app.M) return;
     const p = got.id && app.M.parts[got.id - 1], n = p && INFO[p.info] ? got.id : 0, t = $('tip'); if (n !== app.hover && app.hover && Math.hypot(got.x - seen.x, got.y - seen.y) < 4 && now - seen.t < 400) return;
-    seen = { x: got.x, y: got.y, t: now }; if (n !== app.hover) { app.hover = n; poke(); c.classList.toggle('hot', !!n); t.hidden = !n; if (n) t.textContent = tx(INFO[p.info][0]); } if (n) { const w = t.offsetWidth; t.style.transform = `translate(${Math.min(hoverXY[0] + 15, c.clientWidth - w - 8)}px,${Math.max(6, hoverXY[1] - 34)}px)`; }
+    seen = { x: got.x, y: got.y, t: now, xy: app.calm && got.x === hoverXY[0] && got.y === hoverXY[1] ? hoverXY : null }; if (n !== app.hover) { app.hover = n; poke(); c.classList.toggle('hot', !!n); t.hidden = !n; if (n) t.textContent = tx(INFO[p.info][0]); } if (n) { const w = t.offsetWidth; t.style.transform = `translate(${Math.min(hoverXY[0] + 15, c.clientWidth - w - 8)}px,${Math.max(6, hoverXY[1] - 34)}px)`; }
   };
   addEventListener('keydown', e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !ui.ready) return; const el = e.target, inField = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName), onButton = el.tagName === 'BUTTON' || el.tagName === 'SUMMARY'; const k = e.key;
-    if (k === 'Escape') { if (!$('card').hidden) closeCard(); else if (app.focus || app.hidden.size) showAll(); return; } if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); if (ui.tab !== 'guide') setTab('guide'); else goStep(ui.step + (k === 'PageDown' ? 1 : -1)); return; } if (inField) return; const g = app.cam.g;
+    if (k === 'Escape') { if (!$('card').hidden) closeCard(); else if (hasHidden()) showAll(); return; } if (inField) return; if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); if (ui.tab !== 'guide') setTab('guide'); else goStep(ui.step + (k === 'PageDown' ? 1 : -1)); return; } const g = app.cam.g;
     if (k === ' ') { if (onButton) return; e.preventDefault(); togglePlay(); } else if (k === 'ArrowRight' && !e.shiftKey && el !== app.canvas) { e.preventDefault(); app.step(1, .9); paintBar(); } else if (el === app.canvas && /^Arrow/.test(k)) { e.preventDefault(); app.cam.soft = 9; if (k === 'ArrowLeft') g.yaw -= .14; if (k === 'ArrowRight') g.yaw += .14; if (k === 'ArrowUp') g.pitch = Math.min(1.52, g.pitch + .1); if (k === 'ArrowDown') g.pitch = Math.max(-1.52, g.pitch - .1); poke(); }
     else if (k === '+' || k === '=') zoom(.85, [c.clientWidth / 2, c.clientHeight / 2]); else if (k === '-') zoom(1.18, [c.clientWidth / 2, c.clientHeight / 2]); else if (/^[lcxr]$/i.test(k)) { const q = k.toLowerCase(); if (q === 'l') bar.labels.click(); if (q === 'c') bar.colors.click(); if (q === 'x') { app.explodeGoal = app.explodeGoal > .3 ? 0 : 1; paintBar(); poke(); } if (q === 'r') viewPreset('vHome'); } else if (/^[1-5]$/.test(k)) openModel(Object.keys(MODELS)[k - 1]);
   });
@@ -4200,16 +4340,19 @@ function input() {
 
 /* ---- address, start ---- */
 function paintHash() { try { history.replaceState(null, '', '#' + app.modelId + (ui.tab === 'guide' ? '/' + (ui.step + 1) : '/' + ui.tab)); } catch { /* sandboxed */ } }
-function readHash() { const [id, q] = decodeURIComponent(location.hash.slice(1)).split('/'); return { id: MODELS[id] ? id : null, step: /^\d+$/.test(q || '') ? q - 1 : 0, tab: q === 'parts' || q === 'lab' ? q : 'guide' }; }
+function readHash() {
+  let hash = location.hash.slice(1);
+  try { hash = decodeURIComponent(hash); } catch { /* a broken escape must not stop the app */ }
+  const [id, q] = hash.split('/'); return { id: validModel(id) ? id : null, step: /^\d+$/.test(q || '') ? q - 1 : 0, tab: q === 'parts' || q === 'lab' ? q : 'guide' }; }
 function fail(e) { console.error(e); $('msg').hidden = false; $('msgText').textContent = T('nogl'); }
 const today = () => new Date().toDateString();
 function boot() {
-  const saved = store.get('lang'), want = saved || (navigator.language || 'cs'); lang = /^(cs|sk|0$)/i.test(want) ? 0 : 1; $('msgText').textContent = T('loading'); const pace = new Pace(LEVELS.map(l => l.cost)), flow = new Pace(FLOWS.map(l => l.cost), 2, SHARP), first = readHash().id || store.get('model') || 'manual'; try { const s = JSON.parse(store.get('quality4')); pace.known = s.known || {}; flow.known = s.flow || {}; if (s.day !== today()) for (const p of [pace, flow]) for (const k in p.known) { delete p.known[k].wait; delete p.known[k].heavy; delete p.known[k].base; } /* once a day a finer picture gets another chance */ } catch { /* nothing stored */ } pace.start(first); flow.start(first); try { app = new Engine($('gl'), pace.level, flow.level); } catch (e) { return fail(e); } Object.assign(app, { pace, flow, gap: 16 });
-  let paintAt = 0, traceAt = 0, clicks = 0, rem = 0, prev = 0, way = ''; const wait = (ms, k = 3) => Math.max(ms, app.gap * k); app.onBeat = tick;
+  const saved = store.get('lang'), want = saved || (navigator.language || 'cs'); lang = /^(cs|sk|0$)/i.test(want) ? 0 : 1; $('msgText').textContent = T('loading'); const pace = new Pace(LEVELS.map(l => l.cost)), flow = new Pace(FLOWS.map(l => l.cost), 2, SHARP), q = readHash(), id = q.id || store.get('model'), first = validModel(id) ? id : 'manual'; try { const s = JSON.parse(store.get('quality4')); pace.known = s.known || {}; flow.known = s.flow || {}; if (s.day !== today()) for (const p of [pace, flow]) for (const k in p.known) { delete p.known[k].wait; delete p.known[k].heavy; delete p.known[k].base; } /* once a day a finer picture gets another chance */ } catch { /* nothing stored */ } pace.start(first); flow.start(first); try { app = new Engine($('gl'), pace.level, flow.level); } catch (e) { return fail(e); } Object.assign(app, { pace, flow, gap: 16 });
+  let paintAt = 0, painted = null, traceAt = 0, clicks = 0, rem = 0, prev = 0, way = ''; const wait = (ms, k = 3) => Math.max(ms, app.gap * k); app.onBeat = tick;
   app.onFrame = dt => {
     const S = app.S, now = performance.now(); fit(); if (S.setLeft && (!app.M.meshed || app.M.meshed(S))) { const d = Math.abs(S.setLeft) < .002 ? S.setLeft : S.setLeft * (1 - Math.exp(-dt * 6)); S.set += d; S.setLeft -= d; poke(); } if (app.M.id === 'alarm' && !app.M.onStrike) app.M.onStrike = ding;
     { const r = app.M.keys.find(r => S[r.cmd] || S[r.goal] > S[r.value]), n = !r ? clicks : r.click ? Math.floor(r.click.passed(r.angle(S))) : Math.floor(S[r.value] * 14); if (n !== clicks) { const k = Math.abs(n - clicks), m = k > 12 ? 1 : k; clicks = n; if (audible()) for (let i = 1; i <= m; i++) click(3000, .018, .5, 4, due(now - (1 - i / m) * dt * 1000)); } } if (app.M.id === 'k1') { const n = Math.floor(S.E / 37.5); if (n !== rem) { rem = n; if (app.speed <= 20) { click(1700, .22, .3, 2); click(2600, .03, .5, 4); } } }
-    if (now - traceAt > wait(55)) { traceAt = now; traceTick(); } if (now - paintAt > wait(110)) { paintAt = now; for (const f of watchers) f(); for (const f of readers) f(); paintBar(); } input.hover(now); paintLabels(dt, now);
+    if (now - traceAt > wait(55)) { traceAt = now; traceTick(); } if (app.list !== painted && now - paintAt > wait(110)) { painted = app.list; paintAt = now; for (const f of watchers) f(); for (const f of readers) f(); paintBar(); } input.hover(now); paintLabels(dt, now);
     /* a slow device gets a simpler picture instead of a slide show */
     if (app.shift) tune(); if ((app.drawn || app.idle) && prev && !document.hidden) {
       const ms = now - prev, whole = app.R.state === 'whole', from = way; way = app.R.state; app.gap += (Math.min(ms, 1500) - app.gap) * .2;
@@ -4219,12 +4362,15 @@ function boot() {
     }
     prev = app.drawn || app.idle ? now : 0; beatClock.usual = app.gap / 1000;
   };
-  $('bLang').onclick = () => { lang = lang ? 0 : 1; store.set('lang', lang ? 'en' : 'cs'); const k = app.selected; bar.wasP = null; buildAll(); if (k) { app.selected = k; card(k); } }; $('bSound').onclick = () => { ui.sound = !ui.sound; if (ui.sound && !audio()) ui.sound = false; paintSound(); };
+  ui.compact = matchMedia('(max-width:1100px), (max-height:520px)');
+  const layout = () => { if (ui.ready) placeLegend($('legend')); };
+  if (ui.compact.addEventListener) ui.compact.addEventListener('change', layout); else ui.compact.addListener(layout);
+  $('bLang').onclick = () => { lang = lang ? 0 : 1; store.set('lang', lang ? 'en' : 'cs'); if (!ui.ready) { $('msgText').textContent = T('loading'); return; } const k = app.selected; bar.wasP = null; buildAll(); if (k) { app.selected = k; card(k); } if (app.hover) $('tip').textContent = tx(INFO[app.M.parts[app.hover - 1].info][0]); }; $('bSound').onclick = () => { ui.sound = !ui.sound; if (ui.sound && !audio()) ui.sound = false; paintSound(); };
   app.canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault(); app.lost = true; if (performance.now() < 3e4) { /* right after the start: probably too much for the memory of this device, next time it begins with less */ for (const [p, l] of [[pace, LEVELS], [flow, FLOWS]]) p.known[p.id] = { level: Math.min(p.level + 3, l.length - 1), wait: 6e5 }; store.set('quality4', JSON.stringify({ day: today(), known: pace.known, flow: flow.known })); }
     $('msg').hidden = false; $('msgText').textContent = T('loading'); }); app.canvas.addEventListener('webglcontextrestored', () => location.reload()); input();
-  addEventListener('hashchange', () => { const q = readHash(); if (!q.id) return; if (q.id !== app.modelId) openModel(q.id, q.step, q.tab); else if (q.tab !== 'guide') setTab(q.tab); else if (ui.tab !== 'guide' || q.step !== ui.step) goStep(q.step); });
-  const q = readHash(); openModel(q.id || store.get('model') || 'manual', q.step, q.tab); document.addEventListener('visibilitychange', () => { app.last = null; prev = 0; }); /* toil: ms that the page has to do for a picture, together with what the browser does right after it */ const after = new MessageChannel(); after.port1.onmessage = e => { app.toil = performance.now() - e.data; }; const loop = t => { requestAnimationFrame(loop); if (app.lost) return; after.port2.postMessage(performance.now()); app.frame(t); }; requestAnimationFrame(loop);
+  addEventListener('hashchange', () => { const q = readHash(); if (!q.id) return; if (q.id !== app.modelId || pendingModel) openModel(q.id, q.step, q.tab); else if (q.tab !== 'guide') setTab(q.tab); else if (ui.tab !== 'guide' || q.step !== ui.step) goStep(q.step); });
+  openModel(first, q.step, q.tab); document.addEventListener('visibilitychange', () => { app.last = null; prev = 0; }); /* toil: ms that the page has to do for a picture, together with what the browser does right after it */ const after = new MessageChannel(); after.port1.onmessage = e => { app.toil = performance.now() - e.data; }; const loop = t => { requestAnimationFrame(loop); if (app.lost) return; const start = performance.now(); if (app.frame(t)) after.port2.postMessage(start); }; requestAnimationFrame(loop);
 }
 boot();
 </script>
