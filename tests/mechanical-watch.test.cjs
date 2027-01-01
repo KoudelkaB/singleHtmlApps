@@ -11,7 +11,7 @@ const pen = new Proxy({}, { get: (t, k) => /^create.*Gradient$/.test(String(k)) 
 const scope = vm.createContext({ console, performance, document: { createElement: () => ({ getContext: () => pen }) }, window: {} });
 const source = scripts(FILE).join('\n').replace(/\nboot\(\);\s*$/, '\n');
 /* wrapped in a function: global look-ups in a vm context are slow */
-vm.runInContext('(() => {' + source + `;globalThis.X = { slidingBridle, axes, DUSK, FS_OUT, FS_LAY, FINEST, FS_RING, VS_RING, FS_BAKE, FS_BLOOM, FS_SPAN, FS_HOLD, VS_TRAIL, FS_TRAIL, tabled, WIDE, TIMES, slabs, gaps, parted, joined, bared, filled, without, ring, veil, meet, ready: a => { ui.ready = a; }, MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, swingOf, oscToPhase, SPEEDS, nearSpeed, Pace, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, FS_FLAT, mark, pieces, crop, flowId, tune, controllers, actualLevel, readHash, hidePart, select, hasHidden, showAll, due, beatClock, swift, spun, spunTeeth, stays, spread, radical, gist, input, FS_MAIN, FS_HIDE, MAT, FIN, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
+vm.runInContext('(() => {' + source + `;globalThis.X = { slidingBridle, axes, DUSK, FS_OUT, FS_LAY, FINEST, FS_RING, VS_RING, FS_BAKE, FS_BLOOM, FS_SPAN, FS_HOLD, VS_TRAIL, FS_TRAIL, tabled, WIDE, TIMES, slabs, gaps, parted, joined, bared, filled, without, ring, veil, meet, ready: a => { ui.ready = a; }, MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, swingOf, oscToPhase, SPEEDS, nearSpeed, Pace, Cadence, capabilities, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, FS_FLAT, mark, pieces, crop, flowId, tune, controllers, actualLevel, readHash, hidePart, select, hasHidden, showAll, due, beatClock, swift, spun, spunTeeth, stays, spread, radical, gist, input, FS_MAIN, FS_HIDE, MAT, FIN, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
 const { X } = scope, { M4, TAU } = X, IDS = Object.keys(X.MODELS);
 const surface = { texture: () => null, upload: () => ({}), refill() {} };
 const built = {};
@@ -1493,6 +1493,10 @@ test('the picture of the parts at rest is used only as long as it is true', () =
   assert.deepEqual(keys(r.loose(all, cam, 800, 600)), [wheel, spring], 'only moving parts are added'); assert.deepEqual(keys(r.loose(scene({ of: wheel, m: at(2, .9) }), cam, 800, 600)), [wheel, spring]);
   assert.deepEqual(keys(r.loose(scene({ of: bridge, hot: 1 }), cam, 800, 600)), [wheel, spring], 'light on the part under the pointer is added to the finished picture'); drawn.length = 0; build(scene({ of: bridge, hot: 1 })); assert.deepEqual(drawn.map(i => i.hot), [0, 0], 'the picture itself is always drawn without it');
   assert.equal(r.loose(all, { ...cam, eye: [1, 0, 100] }, 800, 600), null, 'the view has turned'); assert.equal(r.loose(all, cam, 801, 600), null, 'another size'); assert.equal(r.loose(all.slice(1), cam, 800, 600), null, 'a part has gone'); assert.equal(r.loose([...all, { ...all[0], key: mesh() }], cam, 800, 600), null, 'a new part'); assert.equal(r.loose(scene({ of: plate, alpha: .5 }), cam, 800, 600), null, 'a part fades'); assert.equal(r.loose(scene({ of: plate, tint: [1, 0, 0, 1] }), cam, 800, 600), null, 'colours');
+  r.touch = true; r.flow = 3; build(all);
+  assert.ok(r.loose(all, cam, 800, 600));
+  r.flow = 0; assert.equal(r.loose(all, cam, 800, 600), null, 'upgrade the cached phone preview at full quality');
+  build(all); assert.deepEqual(keys(r.loose(all, cam, 800, 600)), [wheel, spring]);
   const turned = scene({ of: bridge, m: at(5, .1) }); assert.equal(r.loose(turned, cam, 800, 600), null, 'a part at rest has moved'); build(turned); assert.deepEqual(keys(r.loose(scene({ of: bridge, m: at(5, .2) }), cam, 800, 600)), [bridge, wheel, spring], 'from now on it counts as moving');
 });
 
@@ -1666,9 +1670,111 @@ test('render sizes respect device limits and multisampling uses a common format'
   try {
     scope.window.devicePixelRatio = 2.625; r.touch = true;
     assert.equal(r.samples('touch', 320, 320, 4), null, 'no forced 4x MSAA at high pixel density');
+    Object.assign(canvas, { clientWidth: 400, clientHeight: 456 });
+    assert.deepEqual([...r.room(1)], [800, 912], 'automatic starts with a bounded pixel density');
+    r.auto = true;
+    assert.equal(r.samples('touch', 320, 320, 4).n, 4, 'automatic can reach full MSAA');
+    r.auto = false;
     r.detail = true;
+    assert.deepEqual([...r.room(1)], [1050, 1197], 'detail uses all native pixels');
+    canvas.clientHeight = 1200;
+    assert.equal(r.room(1)[1], 2048, 'detail still respects the hardware limit');
     assert.ok(r.samples('touch', 320, 320, 4), 'detail explicitly restores the highest sample count');
   } finally { scope.window.devicePixelRatio = old; }
+});
+
+test('capability checks reject incompatible attachments without drawing a test frame', () => {
+  const buffers = new Set(), textures = new Set();
+  let slots, mrt = false, half = true, depth = true;
+  const gl = card({
+    RGBA8: 8, RGBA16F: 16, R8: 1, RG16F: 2, DEPTH_COMPONENT24: 24,
+    getParameter: () => 16, getExtension: () => true,
+    createFramebuffer() { slots = []; const f = {}; buffers.add(f); return f; },
+    createTexture() { const t = {}; textures.add(t); return t; },
+    deleteTexture: t => textures.delete(t), deleteFramebuffer: f => buffers.delete(f),
+    texStorage2D(_, levels, format) { slots.push(format); },
+    checkFramebufferStatus() {
+      if (slots.length > 2 && !mrt || slots.includes(16) && !half || !depth && slots[0] === 24) return 0;
+      return gl.FRAMEBUFFER_COMPLETE;
+    },
+    drawArrays: () => assert.fail('visible probe'), readPixels: () => assert.fail('readback')
+  });
+  const a = X.capabilities(gl);
+  assert.ok(a.hdr && a.post && a.depth && !a.layers);
+  mrt = true; half = false;
+  const b = X.capabilities(gl);
+  assert.ok(!b.hdr && b.layers && b.post, 'ordinary colour still supports the layered renderer');
+  depth = false;
+  const c = X.capabilities(gl);
+  assert.ok(!c.depth && !c.layers && c.post, 'losing the shadow map does not cost the colour pass');
+  assert.equal(buffers.size + textures.size, 0);
+});
+
+test('compatibility keeps the full material and isolates only the failed effect', () => {
+  const r = Object.assign(Object.create(X.Renderer.prototype), { level: 0, big: 8192, faults: new Map(), checked: new Set(), hdr: true });
+  const full = r.directOptions();
+  assert.ok(full.metal && full.shadow && full.hdr && full.bloom && full.ao && full.msaa);
+  assert.match(X.FS_MAIN(false, undefined, false, 'polished'), /env\(R,rough\)/);
+  assert.doesNotMatch(X.FS_MAIN(false, undefined, false, 'polished'), /location=1/);
+  assert.doesNotMatch(X.FS_MAIN(false, undefined, false, 'unshadowed'), /texture\(uSh,/);
+  const failed = { ...full, motion: true };
+  assert.ok(r.isolate(failed));
+  const tried = [];
+  while (r.trial) {
+    const key = r.trial.next;
+    assert.ok(!tried.includes(key), 'each effect is tried once'); tried.push(key);
+    if (key === 'motion') assert.ok(!r.noBlur); else assert.ok(r.directOptions()[key]);
+    r.isolate(key === 'ao' ? failed : null);
+  }
+  assert.deepEqual(tried, ['metal', 'shadow', 'staticMap', 'post', 'hdr', 'ao', 'bloom', 'msaa', 'motion', 'ringLight']);
+  assert.deepEqual([...r.faults], [['ao', 'blank']]); assert.equal(r.noBlur, false);
+  assert.deepEqual({ ...r.directOptions() }, { ...full, ao: false });
+  r.block('staticMap', 'incomplete');
+  assert.ok(!r.directOptions().staticMap && r.directOptions().shadow, 'losing the fine shadow map keeps normal cast shadows');
+  r.block('post', 'incomplete');
+  const cheap = r.directOptions();
+  assert.ok(cheap.shadow && cheap.metal && !cheap.post && !cheap.ao && !cheap.hdr && !cheap.msaa);
+  r.block('shadow', 'incomplete');
+  assert.ok(r.directOptions().metal && !r.directOptions().shadow);
+  r.basic = true; assert.ok(!r.directOptions().metal);
+});
+
+test('the 120 Hz target needs sustained fast callbacks and returns to 60 on sustained load', () => {
+  const c = new X.Cadence();
+  let t = 0; c.tick(t);
+  const run = (n, hz) => { for (let i = 0; i < n; i++) c.tick(t += 1000 / hz); };
+  run(90, 60); assert.equal(c.target, 60);
+  run(30, 120); assert.equal(c.target, 60, 'brief gesture');
+  run(155, 120); assert.equal(c.target, 120); assert.equal(c.hz, 120);
+  near(c.budget, 1000 / 120, .001);
+  run(30, 60); assert.equal(c.target, 120, 'no flapping');
+  run(110, 50); assert.equal(c.target, 60);
+  run(180, 120); assert.equal(c.target, 120);
+  for (let i = 0; i < 215; i++) c.tick(t += 1000 / 120, 15);
+  assert.equal(c.target, 60, 'GPU does not finish 120 pictures per second even though the browser offers them');
+  run(180, 120); assert.equal(c.target, 120);
+  c.tick(t + 10000); assert.equal(c.target, 60); assert.equal(c.hz, null, 'background tab');
+  const p = new X.Pace([1, .7, .4]);
+  for (let i = 0; i < 45; i++) p.feed(16, 15, 1, 60);
+  assert.equal(p.level, 0);
+  for (let i = 0; i < 45; i++) p.feed(16, 15, 1, 120);
+  assert.ok(p.level > 0, 'a smoothness budget at 120 Hz leaves less time per frame');
+});
+
+test('GPU timers never wait for the GPU and discard disjoint and shader compilation samples', () => {
+  let ready = false, disjoint = false, calls = [], fail = false;
+  const gl = card({ QUERY_RESULT_AVAILABLE: 5, getParameter: () => disjoint, createQuery: () => ({}),
+    beginQuery: () => calls.push('begin'), endQuery: () => calls.push('end'), deleteQuery: () => calls.push('delete'),
+    getQueryParameter(q, k) { if (k === 5) return ready; assert.ok(ready && !disjoint); return 5750000; }
+  });
+  const r = Object.assign(Object.create(X.Renderer.prototype), { gl, frames: 12, newest: -10, clock() {}, timer: { TIME_ELAPSED_EXT: 1 },
+    picture() { if (fail) { this.newest = this.frames; throw new Error('shader'); } return true; } });
+  assert.ok(r.render()); r.pollTimer(); assert.ok(r.render());
+  assert.deepEqual(calls, ['begin', 'end']); assert.equal(r.gpu, undefined);
+  ready = true; r.pollTimer(); assert.equal(r.gpu, 5.75);
+  disjoint = true; r.render(); r.pollTimer(); assert.equal(r.gpu, null);
+  fail = true; assert.throws(() => r.render(), /shader/);
+  assert.deepEqual(calls, ['begin', 'end', 'delete', 'begin', 'end', 'delete', 'begin', 'end', 'delete']);
 });
 
 test('a phone checks the final picture once per rendering path without waiting for the GPU', () => {
@@ -1752,7 +1858,7 @@ test('a fast graphics program for one kind of surface is made on the side and us
 });
 
 test('the outline of the chosen part begins on an empty sheet whatever has been cleared before', () => {
-  let colour = [0, 0, 0, 0]; const seen = [], gl = card({ clearColor: (...c) => { colour = c; }, clear: () => { seen.push(colour); } }), r = Object.create(X.Renderer.prototype), v = r.look(CAM, 1.6), done = () => {}; Object.assign(r, { gl, w: 800, h: 600, size: {}, fbo: {}, tex: {}, P: {}, top: {}, target: done, full: done, fresh: done, shapes: done });
+  let colour = [0, 0, 0, 0]; const seen = [], gl = card({ checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE, clearColor: (...c) => { colour = c; }, clear: () => { seen.push(colour); } }), r = Object.create(X.Renderer.prototype), v = r.look(CAM, 1.6), done = () => {}; Object.assign(r, { gl, w: 800, h: 600, size: {}, fbo: {}, tex: {}, P: {}, top: {}, target: done, full: done, fresh: done, shapes: done });
   r.dim(v, 800, 600, 5, null, true); assert.ok(seen.some(c => c[0] === 1), 'at first nothing is in the shadow'); seen.length = 0; assert.ok(r.outline([{ ...thing(3), mask: true }], v)); assert.deepEqual(seen, [[0, 0, 0, 0]]);
 });
 
