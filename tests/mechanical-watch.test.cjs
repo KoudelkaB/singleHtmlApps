@@ -91,6 +91,20 @@ test('display preferences select valid rendering levels even at very low frame r
   }
 });
 
+test('a phone starts with lighter effects and still uses full output resolution', () => {
+  const match = scope.window.matchMedia;
+  scope.window.matchMedia = q => ({ matches: q === '(pointer:coarse)' });
+  try {
+    const { pace, flow } = X.controllers('auto', 'manual');
+    assert.equal(X.actualLevel(pace), 3);
+    assert.equal(X.actualLevel(flow), 3);
+    assert.equal(X.FLOWS[X.actualLevel(flow)].out, 1);
+    const detail = X.controllers('detail', 'manual');
+    assert.equal(X.actualLevel(detail.pace), 0);
+    assert.equal(X.actualLevel(detail.flow), 0);
+  } finally { scope.window.matchMedia = match; }
+});
+
 function edgeDistance(p, a, b) { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(p[0] - a[0] - x * t, p[1] - a[1] - y * t); }
 function gap(A, B) { if (X.convexHit(A, B)) return -1; let m = Infinity; for (const [P, Q] of [[A, B], [B, A]]) for (const p of P) for (let i = 0; i < Q.length; i++) m = Math.min(m, edgeDistance(p, Q[i], Q[(i + 1) % Q.length])); return m; }
 
@@ -1633,6 +1647,7 @@ test('render sizes respect device limits and multisampling uses a common format'
     getInternalformatParameter: (_, format) => ({ 1: [2], 8: [4, 2], 16: [4], 24: [4, 2] })[format],
     MAX_VIEWPORT_DIMS: 11, MAX_RENDERBUFFER_SIZE: 12, getParameter: k => k === 11 ? [8192, 4096] : k === 12 ? 2048 : 8192,
     getExtension: k => k === 'EXT_color_buffer_float', createFramebuffer: () => ({}),
+    checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE,
     renderbufferStorageMultisample: (_, n) => allocations.push(n)
   });
   const canvas = { getContext: () => gl, clientWidth: 3840, clientHeight: 2160 };
@@ -1642,6 +1657,62 @@ test('render sizes respect device limits and multisampling uses a common format'
   assert.equal(r.samples('test', 64, 64, 4, { key: true }), null, 'no common sample count for HDR and R8');
   assert.ok(r.samples('test', 64, 64, 4, { key: true, hdr: false }));
   assert.deepEqual(allocations, [2, 2, 2]);
+  gl.checkFramebufferStatus = () => 0;
+  assert.equal(r.samples('incomplete', 64, 64, 4), null, 'driver rejects a combination it advertises');
+  gl.checkFramebufferStatus = () => gl.FRAMEBUFFER_COMPLETE;
+  assert.equal(r.samples('incomplete', 64, 64, 4), null, 'no repeat allocation every frame');
+  assert.ok(r.samples('incomplete', 128, 128, 4), 'retry on resize');
+  const old = scope.window.devicePixelRatio;
+  try {
+    scope.window.devicePixelRatio = 2.625; r.touch = true;
+    assert.equal(r.samples('touch', 320, 320, 4), null, 'no forced 4x MSAA at high pixel density');
+    r.detail = true;
+    assert.ok(r.samples('touch', 320, 320, 4), 'detail explicitly restores the highest sample count');
+  } finally { scope.window.devicePixelRatio = old; }
+});
+
+test('a phone checks the final picture once per rendering path without waiting for the GPU', () => {
+  let ready = false, black = false, freed = 0;
+  const reads = [], gl = card({
+    createBuffer: () => ({}), deleteBuffer: () => freed++, fenceSync: () => ({}),
+    getSyncParameter: () => ready ? gl.SIGNALED : 0, isContextLost: () => false,
+    readPixels: (x, y, w, h) => reads.push([x, y, w, h]),
+    getBufferSubData: (_, offset, px) => {
+      for (let i = 3; i < px.length; i += 4) px[i] = 255;
+      if (!black) px[0] = 85;
+    }
+  });
+  const r = Object.assign(Object.create(X.Renderer.prototype), { gl, reads: {}, checked: new Set(), w: 824, h: 820, state: 'whole' });
+  assert.equal(r.missingPicture(true), false, 'no read on desktop');
+  r.touch = true;
+  assert.equal(r.missingPicture(false), false, 'nothing drawn yet');
+  assert.equal(reads.length, 0);
+  assert.equal(r.missingPicture(true), false);
+  assert.equal(r.missingPicture(true), false, 'pending');
+  assert.equal(freed, 0);
+  ready = true;
+  assert.equal(r.missingPicture(true), false);
+  assert.equal(r.missingPicture(true), false, 'already checked');
+  assert.deepEqual(reads, [[0, 410, 824, 1]]);
+  r.state = 'layers'; black = true;
+  assert.equal(r.missingPicture(true), false);
+  assert.equal(r.missingPicture(false), true, 'black RGB triggers recovery even with opaque alpha and a paused clock');
+  assert.equal(freed, 2);
+  r.direct = true;
+  assert.equal(r.missingPicture(true), false);
+  assert.equal(reads.length, 2);
+});
+
+test('compatibility mode draws real parts without motion blur at high speed', () => {
+  const e = loaded('k1');
+  e.R.direct = true; e.speed = 3600;
+  const frames = watch(e, .1);
+  assert.ok(e.S.clockT > 300);
+  assert.equal(e.seen, e.S, 'the current positions are used directly');
+  for (const items of frames) {
+    assert.ok(items.length > 10);
+    assert.ok(items.every(i => i.mesh && i.m && !i.veil && !i.copies));
+  }
 });
 
 test('a veil never reads a render target left bound by the previous pass', () => {
