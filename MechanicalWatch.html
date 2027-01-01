@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MechanicalWatch">
 <meta name="description" content="Interactive 3D explorer of mechanical clocks and watches: hand-wound, automatic, pendulum, alarm clock and the K1 timekeeper used by James Cook.">
 <title>Jak fungují hodiny</title>
 <style>
@@ -233,7 +236,10 @@ summary{cursor:pointer;color:var(--ink);font-size:14px}
 /* Phones. Keep the model selector in one row. Leave the centre of the picture
    free for gestures and put the view controls along its lower edge. */
 #phoneModel,#bExpand,#bPanelSize{display:none}
+#bFull{display:none}
+#bFull[aria-pressed=true]{display:inline-flex;color:var(--brass)}
 @media (max-width:599px),(max-width:1024px) and (max-height:520px){
+ #bFull{display:inline-flex}
  #app:not(.tv):not(.showing){
   padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);
   grid-template:auto minmax(0,1fr) auto clamp(184px,31%,320px)/minmax(0,1fr);
@@ -287,6 +293,10 @@ summary{cursor:pointer;color:var(--ink);font-size:14px}
 @media (max-width:535px) and (max-height:520px){
  #app:not(.focusView):not(.tv):not(.showing){grid-template-rows:auto minmax(0,1fr) auto clamp(128px,36%,184px)}
 }
+@media (max-width:420px){
+ #app:not(.tv) #bFull:not([hidden])~#bLang{font-size:0}
+ #app:not(.tv) #bFull:not([hidden])~#bLang::after{content:attr(data-short);font-size:14px}
+}
 @media (max-width:359px),(min-width:536px) and (max-width:940px) and (max-height:520px){
  #app:not(.tv) .layer{grid-template-columns:minmax(0,1fr);gap:3px;margin-bottom:12px}
 }
@@ -316,6 +326,7 @@ summary{cursor:pointer;color:var(--ink);font-size:14px}
     <select id="phoneModel" aria-label="Typ hodin" disabled></select>
     <div class="tools">
       <button class="icon" id="bTV" disabled></button>
+      <button class="icon" id="bFull" hidden></button>
       <button class="icon" id="bDisplay" aria-haspopup="dialog" aria-controls="display" disabled></button>
       <button class="icon" id="bSound" aria-pressed="false"></button>
       <button class="icon" id="bLang"></button>
@@ -4149,6 +4160,8 @@ const TOURS = {
   ]
 };
 const UI = {
+  enterFull: ['Celá obrazovka', 'Full screen'], leaveFull: ['Ukončit celou obrazovku', 'Exit full screen'],
+  fullError: ['Prohlížeč nepovolil změnu režimu celé obrazovky.', 'The browser blocked the full screen change.'],
   display: ['Zobrazení', 'Display'], tvMode: ['Režim pro televizi', 'TV mode'], tvOff: ['Ukončit TV', 'Exit TV'], panel: ['Panel', 'Panel'],
   growPanel: ['Zvětšit panel', 'Enlarge panel'], reducePanel: ['Zmenšit panel', 'Reduce panel'],
   expand: ['Zvětšit hodiny a skrýt panel', 'Enlarge clock and hide panel'], shrink: ['Zobrazit panel', 'Show panel'],
@@ -4217,6 +4230,8 @@ let lang = 0, app = null;
 const tx = v => Array.isArray(v) ? v[lang] : v, T = k => tx(UI[k]);
 const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null) continue; if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && !k.startsWith('aria') && k !== 'role') e[k] = v; else e.setAttribute(k, v); } for (const c of kids.flat()) if (c !== null && c !== undefined) e.append(c); return e; };
 const ICONS = {
+  enterFull: '<path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/>',
+  leaveFull: '<path d="M20 4l-7 7m0-6v6h6M4 20l7-7m0 6v-6H5"/>',
   growPanel: '<path d="m6 15 6-6 6 6"/>',
   reducePanel: '<path d="m6 9 6 6 6-6"/>',
   expand: '<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
@@ -4535,7 +4550,26 @@ function toggleStats() {
   if (b) b.setAttribute('aria-checked', display.stats);
   attachMeter(); poke();
 }
+function paintFullscreen() {
+  const b = $('bFull'), active = !!document.fullscreenElement;
+  b.hidden = !active && (!document.fullscreenEnabled || !document.documentElement.requestFullscreen);
+  const key = active ? 'leaveFull' : 'enterFull';
+  labelIcon(b, key, T(key));
+  b.setAttribute('aria-pressed', active);
+}
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+  } catch {
+    const notice = $('notice');
+    clearTimeout(noticeTimer);
+    notice.textContent = T('fullError'); notice.hidden = false;
+    noticeTimer = setTimeout(() => { notice.hidden = true; }, 4800);
+  }
+}
 function buildDisplayTools() {
+  paintFullscreen();
   const tv = $('bTV'), prefs = $('bDisplay');
   tv.disabled = prefs.disabled = false;
   labelIcon(tv, 'tv', T(display.tv ? 'tvOff' : 'tvMode')); tv.setAttribute('aria-pressed', display.tv);
@@ -4831,6 +4865,8 @@ function buildAll(panel = true) {
   document.documentElement.lang = lang ? 'en' : 'cs'; document.title = T('title'); $('title').textContent = T('title'); $('models').setAttribute('aria-label', tx(['Typ hodin', 'Type of clock'])); $('gl').setAttribute('aria-label', tx(['Trojrozměrný model hodinového stroje', 'Three-dimensional model of the movement']));
   $('models').replaceChildren(...Object.keys(MODELS).map(id => h('button', { 'aria-pressed': id === app.modelId, title: tx(MODEL_TEXT[id].sub), onclick: () => { if (id !== app.modelId || pendingModel) openModel(id); } }, tx(MODEL_TEXT[id].name)))); const on = $('models').querySelector('[aria-pressed=true]'); if (on && $('models').scrollWidth > $('models').clientWidth) $('models').scrollLeft = on.offsetLeft - 20;
   const phone = $('phoneModel');
+  $('bLang').dataset.short = lang ? 'CS' : 'EN';
+  $('bLang').setAttribute('aria-label', lang ? 'Česky' : 'English');
   phone.setAttribute('aria-label', $('models').getAttribute('aria-label'));
   phone.replaceChildren(...modelNames.map(id => h('option', { value: id }, tx(MODEL_TEXT[id].short || MODEL_TEXT[id].name))));
   phone.value = app.modelId; phone.disabled = false;
@@ -5054,6 +5090,11 @@ function boot() {
     prev = app.drawn || app.idle ? now : 0; beatClock.usual = app.gap / 1000;
   };
   ui.phone = matchMedia('(max-width:599px) and (min-height:521px)');
+  $('bFull').onclick = toggleFullscreen;
+  document.addEventListener('fullscreenchange', () => {
+    paintFullscreen();
+    app.R.checked.clear(); poke();
+  });
   ui.compact = matchMedia('(max-width:1100px), (max-height:520px)');
   const layout = () => { if (ui.ready) placeLegend($('legend')); };
   if (ui.compact.addEventListener) ui.compact.addEventListener('change', layout); else ui.compact.addListener(layout);
