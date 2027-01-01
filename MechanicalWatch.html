@@ -1598,7 +1598,7 @@ void main(){
 
 /* Single-output path for devices that fail to compile or composite the layered picture.
    The same meshes, dial textures, function colours and selection stay interactive. */
-const FS_DIRECT = `#version 300 es
+const FS_DIRECT = blur => `#version 300 es
 precision highp float;
 in vec3 vW,vN,vL,vLN; out vec4 o;
 uniform vec3 uEye,uLight; uniform mat3 uER; uniform vec4 uQ[5];
@@ -1606,7 +1606,12 @@ uniform float uUnit; uniform sampler2D uTex;
 ${NAMES}
 ${TONE}
 ${GLSL_ENV}
+${blur ? `#define CLEAR true
+#define INSIDE false
+${SHARE}` : ''}
 void main(){
+  float opacity=uAlpha;
+  ${blur ? 'if(other()) discard; opacity*=share().x; if(opacity<.001) discard;' : ''}
   vec3 V=normalize(uEye-vW),N=normalize(vN),col=uCol;
   if(dot(N,V)<0.) N=-N;
   float metal=uMR.x,r=uMR.y,face=abs(vLN.z),fin=uQ[4].x;
@@ -1625,7 +1630,7 @@ void main(){
   float lit=max(dot(uLight,N),0.),rim=1.-clamp(dot(N,V),0.,1.);
   vec3 c=col*(.25+.86*lit)*(1.-metal*.65)+spec*.85;
   c+=vec3(.18,.50,.92)*(.22+.8*rim)*max(uHot,uQ[4].y);
-  o=vec4(tone(c)*uAlpha,uAlpha);
+  o=vec4(tone(c)*opacity,opacity);
 }`;
 
 const VS_FULL = `#version 300 es
@@ -1832,7 +1837,7 @@ class Renderer {
     /* shadow maps are also read as plain depth, always from the units 12 and 13 */ const plain = gl.createSampler(); for (const [k, x] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(plain, k, x); gl.bindSampler(12, plain); gl.bindSampler(13, plain); this.big = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.limit = Math.min(this.big, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
     /* a program is compiled when it is needed for the first time: a slow device never waits for the ones it does not use */
-    this.P = {}; this.early = {}; this.frames = 0; this.newest = -9; const src = this.src = { direct: () => [VS_MAIN, FS_DIRECT], main: () => [VS_MAIN, FS_MAIN(false)], lite: () => [VS_MAIN, FS_MAIN(true)], past: () => [VS_MAIN, FS_MAIN(true, undefined, true)], ...Object.fromEntries(['ring', 'bare', 'mixed', 'skin'].map(k => [k, () => [VS_RING(k), FS_RING(k)]])), bake: () => [VS_FULL, FS_BAKE], flat: () => [VS_FLAT, FS_FLAT], far: () => [VS_FULL, FS_FAR], span: () => [VS_FULL, FS_SPAN], lit: () => [VS_MAIN, FS_LIT], cube: () => [VS_FULL, FS_CUBE], z: () => [VS_FULL, FS_Z], ao: () => [VS_FULL, FS_AO], blur: () => [VS_FULL, FS_BLUR(false)], even: () => [VS_FULL, FS_BLUR(true)], cast: () => [VS_FULL, FS_CAST], bloom: () => [VS_FULL, FS_BLOOM], out: () => [VS_FULL, FS_OUT], last: () => [VS_FULL, FS_LAST], show: () => [VS_FULL, FS_SHOW], trail: () => [VS_TRAIL, FS_TRAIL], near: () => [VS_TRAIL, FS_NONE], hold: () => [VS_FULL, FS_HOLD], hide: () => [VS_MAIN, FS_HIDE], lay: () => [VS_LAY, FS_LAY] };
+    this.P = {}; this.early = {}; this.frames = 0; this.newest = -9; const src = this.src = { direct: () => [VS_MAIN, FS_DIRECT(false)], directRing: () => [VS_MAIN, FS_DIRECT(true)], main: () => [VS_MAIN, FS_MAIN(false)], lite: () => [VS_MAIN, FS_MAIN(true)], past: () => [VS_MAIN, FS_MAIN(true, undefined, true)], ...Object.fromEntries(['ring', 'bare', 'mixed', 'skin'].map(k => [k, () => [VS_RING(k), FS_RING(k)]])), bake: () => [VS_FULL, FS_BAKE], flat: () => [VS_FLAT, FS_FLAT], far: () => [VS_FULL, FS_FAR], span: () => [VS_FULL, FS_SPAN], lit: () => [VS_MAIN, FS_LIT], cube: () => [VS_FULL, FS_CUBE], z: () => [VS_FULL, FS_Z], ao: () => [VS_FULL, FS_AO], blur: () => [VS_FULL, FS_BLUR(false)], even: () => [VS_FULL, FS_BLUR(true)], cast: () => [VS_FULL, FS_CAST], bloom: () => [VS_FULL, FS_BLOOM], out: () => [VS_FULL, FS_OUT], last: () => [VS_FULL, FS_LAST], show: () => [VS_FULL, FS_SHOW], trail: () => [VS_TRAIL, FS_TRAIL], near: () => [VS_TRAIL, FS_NONE], hold: () => [VS_FULL, FS_HOLD], hide: () => [VS_MAIN, FS_HIDE], lay: () => [VS_LAY, FS_LAY] };
     for (const k in src) Object.defineProperty(this.P, k, { configurable: true, get: () => { this.newest = this.frames; const p = this.prog(...src[k](), this.early[k]); Object.defineProperty(this.P, k, { value: p }); return p; } });
     this.own = new Map(); this.aside = gl.getExtension('KHR_parallel_shader_compile'); this.making = null; this.made = 0; this.pass = { n: 0 };
     this.q = new Float32Array(20); this.empty = gl.createVertexArray(); this.white = this.texture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.pickInit();
@@ -2067,8 +2072,8 @@ class Renderer {
   }
   /* go: see `mine` in the shader; without it the veil is drawn whole */
   part(it, common, go, bare) {
-    const t = it.mat, V = it.veil, inside = V && this.inside(it), mixed = inside || it.foes && go !== undefined, [r0, r1] = V && !mixed ? V.box : [0, 0], edge = r1 ? this.dark(it)[1] : 0; if (r1 && bare === undefined) { /* the greater part of it may do with the simple program. What is seen through the hollow comes first. */ if (edge < r1 && this.points(it) > (edge > r0 ? 2e5 : 0)) { if (edge > r0) this.part(it, common, go, false); bare = true; } }
-    if (!common) this.use(it.sway ? this.P[!V ? 'skin' : mixed ? 'mixed' : bare ? 'bare' : 'ring'] : this.tuned(this.pass.o.fine ? 'main' : this.pass.o.past ? 'past' : 'lite', t.fin || 0)); const gl = this.gl, u = this.u, q = this.q, a = V ? V.tex : t.tex || this.white; if (V) this.ringed(u, it, go); if (u.uZone) gl.uniform2f(u.uZone, bare ? edge * edge : 0, bare === false ? edge * edge : 1e30); if (it.sway) { gl.uniform2f(u.uSway, ...it.sway); if (u.uDark) gl.uniform4f(u.uDark, ...this.dark(it)[0]); } q.set(t.col, 0); q[3] = t.coat || 0; q[4] = t.metal; q[5] = t.rough; q[6] = it.alpha; q[7] = it.hot || 0; if (t.fp) q.set(t.fp, 8); else q.fill(0, 8, 12); if (it.tint) q.set(it.tint, 12); else q.fill(0, 12, 16); q[16] = t.fin || 0; q[17] = it.mask ? 1 : 0;
+    const t = it.mat, V = it.veil, inside = V && !this.direct && this.inside(it), mixed = this.direct || inside || it.foes && go !== undefined, [r0, r1] = V && !mixed ? V.box : [0, 0], edge = r1 ? this.dark(it)[1] : 0; if (r1 && bare === undefined) { /* the greater part of it may do with the simple program. What is seen through the hollow comes first. */ if (edge < r1 && this.points(it) > (edge > r0 ? 2e5 : 0)) { if (edge > r0) this.part(it, common, go, false); bare = true; } }
+    if (!common) this.use(it.sway ? this.P[!V ? 'skin' : mixed ? 'mixed' : bare ? 'bare' : 'ring'] : this.tuned(this.pass.o.fine ? 'main' : this.pass.o.past ? 'past' : 'lite', t.fin || 0)); const gl = this.gl, u = this.u, q = this.q, a = V ? V.tex : t.tex || this.white; if (V) this.ringed(u, it, go); if (u.uZone) gl.uniform2f(u.uZone, bare ? edge * edge : 0, bare === false ? edge * edge : 1e30); if (it.sway && !this.direct) { gl.uniform2f(u.uSway, ...it.sway); if (u.uDark) gl.uniform4f(u.uDark, ...this.dark(it)[0]); } q.set(t.col, 0); q[3] = t.coat || 0; q[4] = t.metal; q[5] = t.rough; q[6] = it.alpha; q[7] = it.hot || 0; if (t.fp) q.set(t.fp, 8); else q.fill(0, 8, 12); if (it.tint) q.set(it.tint, 12); else q.fill(0, 12, 16); q[16] = t.fin || 0; q[17] = it.mask ? 1 : 0;
     gl.uniformMatrix4fv(u.uM, false, it.m); gl.uniform4fv(u.uQ, q); if (a !== this.last) this.bind(2, this.last = a); this.mesh(it); if (inside) this.within(it, u);
   }
   /* With the eye between its arms (or so near to a face that the picture begins behind it) nothing of such a wheel would be seen: there the wall is drawn where the way through the ring ends, and it begins as far from the eye as the picture does. */
@@ -2362,35 +2367,61 @@ class Renderer {
   /* shift: the view or the look of the parts is changing, so the picture of the parts at rest would not be true for long */
   drawDirect(items, cam, look) {
     const gl = this.gl, [w, h] = this.room(directScale(this.level)), v = this.look(cam, w / h);
-    const { p, u } = this.P.direct, l = this.sorted(items, v);
+    const l = this.sorted(items, v);
     this.sheet(w, h); this.state = 'whole'; this.VP = v.VP; this.asp = v.asp;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
     gl.disable(gl.SCISSOR_TEST); gl.disable(gl.POLYGON_OFFSET_FILL); this.fresh();
     gl.clearColor(...look.bg0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.clearColor(0, 0, 0, 0); gl.useProgram(p); this.u = u; this.last = this.now = null;
-    gl.uniformMatrix4fv(u.uVP, false, v.VP); gl.uniformMatrix3fv(u.uER, false, v.ER);
-    gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uLight, v.L);
-    gl.uniform1f(u.uUnit, cam.unit || 1); gl.uniform1i(u.uTex, 2);
-    for (const it of l.solid) this.part(it, true);
-    if (l.decal.length || l.thin.length) {
+    gl.clearColor(0, 0, 0, 0); this.last = this.now = null;
+    this.pass = { n: this.pass.n + 1, v, o: { size: [w, h] } };
+    /* Use the same angular coverage tables as the layered renderer, directly
+       over the solid parts. No HDR, depth textures or offscreen passes. */
+    this.directBlur = false;
+    const draw = it => {
+      if (it.veil) this.directBlur = true;
+      const program = it.veil ? this.P.directRing : this.P.direct;
+      if (this.now !== program) {
+        this.now = program; gl.useProgram(program.p); this.u = program.u;
+        if (program.pass !== this.pass.n) {
+          program.pass = this.pass.n;
+          const u = program.u;
+          gl.uniformMatrix4fv(u.uVP, false, v.VP); gl.uniformMatrix3fv(u.uER, false, v.ER);
+          gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uLight, v.L);
+          gl.uniform1f(u.uUnit, cam.unit || 1); gl.uniform1i(u.uTex, 2);
+        }
+      }
+      this.part(it, true);
+    };
+    for (const it of l.solid) draw(it);
+    if (l.decal.length || l.thin.length || l.mist.length) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false); for (const it of l.decal) this.part(it, true);
-      gl.depthMask(true); for (const it of l.thin) this.part(it, true);
+      gl.depthMask(false);
+      for (const it of l.decal.concat(l.mist)) {
+        if (!it.copies) { draw(it); continue; }
+        /* The first poses already span the full swing. Bound the number
+           of draws for springs and pendulums on slower devices. */
+        const n = Math.min(it.copies, this.level < 4 ? 16 : 8);
+        for (let k = 0; k < n; k++) for (const q of it.place(k)) {
+          q.alpha /= n; draw(q);
+        }
+      }
+      gl.depthMask(true); for (const it of l.thin) draw(it);
       gl.disable(gl.BLEND);
     }
   }
   /* A working frame always has a lit background, even when the movement is off screen.
      Check one line asynchronously the first time each compositing path is used. */
   missingPicture(drawn) {
-    if (!this.touch || this.direct) return false;
+    if (!this.touch || this.noBlur) return false;
     if (this.waits('screen')) {
       const result = this.heard('screen');
       if (!result) return false;
       this.gl.deleteBuffer(this.reads.screen.b); delete this.reads.screen;
       if (!result.px.some((x, i) => i % 4 !== 3 && x > 3)) return true;
     }
-    if (drawn && !this.checked.has(this.state)) {
-      this.checked.add(this.state);
+    const path = this.direct ? 'directRing' : this.state;
+    if (drawn && (!this.direct || this.directBlur) && !this.checked.has(path)) {
+      this.checked.add(path);
       const gl = this.gl;
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
       this.hear('screen', this.w, 1, null, this.h >> 1);
@@ -3805,7 +3836,7 @@ class Engine {
      that turn on an axis as a veil (see whirled), others as the sum of many pictures (see gather). The wheels and the lever still go in the steps in which they really go, as long as a step lasts long enough for the display.
      Of quicker ones (`even`) the teeth of the escape wheel and the lever are seen where they rest, and the wheels before it are drawn going evenly. */
   glance(dt) {
-    const { S, M } = this, times = this.paused || this.stepLeft > 0 ? 0 : this.speed, pace = S.running ? times * M.bph / 3600 : 0, rush = this.rush = pace > 14, even = this.even = pace > HOPS || rush && pace * (this.lapse || 1 / 60) > (this.even ? .9 : 1.1) /* a slow device draws less than one picture for every step */; if (times <= 1 || this.R?.direct) return S;
+    const { S, M } = this, times = this.paused || this.stepLeft > 0 ? 0 : this.speed, pace = S.running ? times * M.bph / 3600 : 0, rush = this.rush = pace > 14, even = this.even = pace > HOPS || rush && pace * (this.lapse || 1 / 60) > (this.even ? .9 : 1.1) /* a slow device draws less than one picture for every step */; if (times <= 1 || this.R?.noBlur) return S;
     const T = Object.assign(this.copy(S), { times, pace, rush, even }); if (M.glance) M.glance(T, S, dt); this.pose(T, even ? 0 : undefined, rush); return T;
   }
   /* ---- physics ---- */
@@ -3935,7 +3966,7 @@ class Engine {
       let tex = v.tex, own = false, x = arc * v.n / TAU, k = 1 - smooth(.4, .8, x), from = end * v.n / TAU;
       if (law && v.n % law.n === 0) { x = 1; k = from = 0; if (!law.even) { if (v.law !== law.turn) { v.law = law.turn; v.own = this.R.table(v.data = tabled(v, stays(law.path, v.n, WIDE, law.path.share), v.data), WIDE, v.gaps.length + TIMES, v.own); v.turn++; own = 4 * v.gaps.length * WIDE; v.even = v.data.every((x, i) => i < own || Math.abs(x) < .01); } own = !v.even; /* it swings over so many teeth that they pass evenly */ if (own) tex = v.own; } }
       /* a veil that is even stays as it is, but it has to be drawn once itself, otherwise what was seen of single arms before would stay in the picture */
-      const now = k > 0 ? NaN : own ? 1 : 0; if (now !== v.now) { v.now = now; v.turn++; } const beat = [v.n / TAU, from - Math.floor(from), Math.max(x, 1e-3), k], r = [v.r0, 1 / (v.r1 - v.r0), v.side, v.lying ? 1 : 0]; const known = own && v.many && this.R.hdr !== false; if (known && v.baked !== v.law) { v.baked = v.law; v.known = this.R.bake({ tex, q: beat, r, box: v.box }, v.known); }
+      const now = k > 0 ? NaN : own ? 1 : 0; if (now !== v.now) { v.now = now; v.turn++; } const beat = [v.n / TAU, from - Math.floor(from), Math.max(x, 1e-3), k], r = [v.r0, 1 / (v.r1 - v.r0), v.side, v.lying ? 1 : 0]; const known = own && v.many && !this.R.direct && this.R.hdr !== false; if (known && v.baked !== v.law) { v.baked = v.law; v.known = this.R.bake({ tex, q: beat, r, box: v.box }, v.known); }
       out.push({ key: v.mesh, mesh: v.mesh, m: stand, turn: v.turn, lo: v.lo, hi: v.hi, girth: v.girth, c: v.c, mat: v.mat, sway: s.sway, alpha: Math.min(a, .99), faint: a < .995, extra: true, like: q.mesh, veil: { tex, q: beat, r, box: v.box, b: v.b, join: v.join, own, known: known && v.known.t, dense: v.dense, solids: p.solids, taken: p.taken } });
     }
     return out;
@@ -3964,14 +3995,14 @@ class Engine {
     const out = [], M = this.M, S = this.seen = this.glance(dt), k = 1 - Math.exp(-dt * 9), sel = this.selected, hov = this.hover ? M.parts[this.hover - 1] : null, mode = [S.even, S.calm, S.spun].map(x => !!x).join(), leap = M.mode !== mode; M.mode = mode;
     /* lapse: usual time (s) between two pictures, it follows the real one in small steps; arc: how far a wheel turns in it, rate: how fast it has been turning lately. So late pictures do not change what is seen of a fast wheel. */
     this.lapse ??= 1 / 60; this.lapse *= clamp(dt / this.lapse, .97, 1.03); for (const p of M.wheels) { const a = p.angle(S), v = leap || p.past == null ? p.rate || 0 : (a - p.past) / Math.max(dt, .001); p.arc = v * this.lapse; p.rate = lerp(p.rate || 0, v, 1 - Math.exp(-dt / .1)); p.past = a; }
-    for (const p of M.lawful) { const l = p.law; l.on = !this.R?.direct && !!l.when(S); if (!l.on) continue; p.past = p.angle(S); if (l.even) continue; const look = l.look(this, S); if (l.was !== look) { l.was = look; l.turn = (l.turn || 0) + 1; l.path = l.way(this, S); l.gist = null; } }
+    for (const p of M.lawful) { const l = p.law; l.on = !this.R?.noBlur && !!l.when(S); if (!l.on) continue; p.past = p.angle(S); if (l.even) continue; const look = l.look(this, S); if (l.was !== look) { l.was = look; l.turn = (l.turn || 0) + 1; l.path = l.way(this, S); l.gist = null; } }
     for (const p of M.fast || []) { const a = p.angle(S); if (a === p.stood) p.speed = 0; p.stood = a; } /* what is not seen to move leaves no smear */
-    /* Direct rendering uses the actual meshes at the current instant, including during fast-forward. */
-    const direct = this.R?.direct, groups = direct ? [] : M.groups.filter(g => { g.seen = []; return g.when(S); });
+    /* The first paused frame can jump from an averaged pose to the exact one. */
+    const noBlur = this.paused || this.R?.noBlur, groups = noBlur ? [] : M.groups.filter(g => { g.seen = []; return g.when(S); });
     for (const p of M.parts) {
       const t = this.targetAlpha(p); let a = this.alpha.has(p) ? this.alpha.get(p) : t; if (Math.abs(t - a) > .004) { a += (t - a) * k; this.dirty = Math.max(this.dirty, 2); this.shift = true; } else a = t; this.alpha.set(p, a); if (a < .008) continue; const mask = (sel && (p.info === sel)) || (this.glow && (this.glow.has(p.id) || this.glow.has(p.info))), hot = hov && hov.info === p.info ? 1 : 0, g = GROUPS[p.group] || GROUPS.frame, hue = this.colors > .01 ? [g[0], g[1], g[2], this.colors * (p.group === 'frame' ? .55 : .86)] : null, law = p.law && p.law.on;
       const team = groups.find(g => g.parts.includes(p)), skin = { alpha: a >= .995 ? 1 : a, tint: hue, hot, mask: mask && t > .5, id: p.n, c: p.mid, open: p.open }, m = this.matrix(p);
-      for (const q of p.meshes) { if (team && (q.dyn || p.swings || !p.dyn.length)) { const s = q.calm && q.reach && skin.alpha === 1; if (!s || q.wild) team.seen.push({ p, q, skin, mesh: s ? q.wild : q.mesh }); if (s) out.push({ ...skin, tint: q.mat.noTint ? null : hue, key: q.mesh, turn: 0, lo: q.lo, hi: q.hi, far: q.far, girth: q.girth, reach: q.reach, moves: q.moves, mesh: q.calm, m: M4.mul(m, M4.rz(-p.angle(S))), mat: q.mat }); continue; } if (q.dyn && stale(q.dyn, S)) { q.dyn.fill(S, q.dyn); this.R.refill(q.mesh, q.dyn.rib.v); q.dyn.turn++; const b = bounds(q.dyn.rib.v); q.lo = b.lo; q.hi = b.hi; q.far = b.r; q.girth = b.girth; } const alike = !direct && q.swift && (law || p.arc) ? this.whirled(p, q, m, a) : null, mesh = q.part ? { ...q.mesh, count: 3 * Math.floor(q.mesh.count / 3 * clamp(q.part(S), 0, 1)) } : q.mesh; out.push({ key: q.mesh, turn: q.dyn ? q.dyn.turn : 0, lo: q.lo, hi: q.hi, far: q.far, girth: q.girth, reach: q.reach, moves: q.moves, speed: this.live && q.mat.swirl && !law ? p.speed : 0, form: q.mat.swirl ? p.form : null, mesh, m, mat: q.mat, alpha: q.mat.blend ? Math.min(a, .99) : a, tint: q.mat.noTint ? null : hue, hot: hot, mask: mask && t > .5, id: p.n, c: p.mid, open: p.open, steps: p.steps && !law }); if (alike) { const it = out.pop(); for (const x of alike) out.push({ ...it, ...x }); } }
+      for (const q of p.meshes) { if (team && (q.dyn || p.swings || !p.dyn.length)) { const s = q.calm && q.reach && skin.alpha === 1; if (!s || q.wild) team.seen.push({ p, q, skin, mesh: s ? q.wild : q.mesh }); if (s) out.push({ ...skin, tint: q.mat.noTint ? null : hue, key: q.mesh, turn: 0, lo: q.lo, hi: q.hi, far: q.far, girth: q.girth, reach: q.reach, moves: q.moves, mesh: q.calm, m: M4.mul(m, M4.rz(-p.angle(S))), mat: q.mat }); continue; } if (q.dyn && stale(q.dyn, S)) { q.dyn.fill(S, q.dyn); this.R.refill(q.mesh, q.dyn.rib.v); q.dyn.turn++; const b = bounds(q.dyn.rib.v); q.lo = b.lo; q.hi = b.hi; q.far = b.r; q.girth = b.girth; } const alike = !noBlur && q.swift && (law || p.arc) ? this.whirled(p, q, m, a) : null, mesh = q.part ? { ...q.mesh, count: 3 * Math.floor(q.mesh.count / 3 * clamp(q.part(S), 0, 1)) } : q.mesh; out.push({ key: q.mesh, turn: q.dyn ? q.dyn.turn : 0, lo: q.lo, hi: q.hi, far: q.far, girth: q.girth, reach: q.reach, moves: q.moves, speed: this.live && q.mat.swirl && !law ? p.speed : 0, form: q.mat.swirl ? p.form : null, mesh, m, mat: q.mat, alpha: q.mat.blend ? Math.min(a, .99) : a, tint: q.mat.noTint ? null : hue, hot: hot, mask: mask && t > .5, id: p.n, c: p.mid, open: p.open, steps: p.steps && !law }); if (alike) { const it = out.pop(); for (const x of alike) out.push({ ...it, ...x }); } }
     }
     for (const g of groups) if (g.seen.length) out.push(...this.gather(g)); return out;
   }
@@ -4169,8 +4200,9 @@ const UI = {
   autoHelp: ['Kvalita se přizpůsobí rychlosti zařízení a aktuálnímu pohledu.', 'Quality adapts to your device and the current view.'],
   smoothHelp: ['Omezí efekty pohybu a podle potřeby sníží rozlišení. Vhodné pro pomalejší zařízení.', 'Limits motion effects and adjusts resolution as needed. Suited to slower devices.'],
   detailHelp: ['Nejvyšší kvalita i při otáčení. Na slabších zařízeních se může pohyb zpomalit.', 'Highest quality even when rotating. Motion may be less smooth on slower devices.'],
+  sharpOnly: ['Bez rozmazání', 'No blur'], compat: ['Kompat.', 'Compat.'],
   direct: ['Režim kompatibility', 'Compatibility mode'],
-  directHelp: ['Při černém obrazu zkuste jednodušší 3D bez stínů a rozmazání pohybu.', 'If the screen is black, try simpler 3D without shadows or motion blur.'],
+  directHelp: ['Při černém obrazu zkuste jednodušší 3D bez stínů.', 'If the screen is black, try simpler 3D without shadows.'],
   directOn: ['Zapnut režim kompatibility. Změnit ho můžete v nabídce Zobrazení.', 'Compatibility mode enabled. You can change it in Display.'],
   graphicsError: ['Vykreslení hodin se nezdařilo. Zkuste stránku znovu načíst nebo otevřít v jiném prohlížeči.', 'The movement could not be rendered. Reload the page or try another browser.'],
   stats: ['Zobrazit FPS a rozlišení', 'Show FPS and resolution'], presentation: ['Prezentace', 'Slideshow'],
@@ -4464,7 +4496,7 @@ function useDirect(on, automatic = false) {
     if (pending.sync) r.gl.deleteSync(pending.sync);
     r.gl.deleteBuffer(pending.b); delete r.reads.screen;
   }
-  r.checked.clear(); display.direct = r.direct = on;
+  r.checked.clear(); r.noBlur = false; display.direct = r.direct = on;
   if (!automatic) store.set('direct', on ? '1' : '0');
   if ($('bDirect')) $('bDirect').setAttribute('aria-checked', on);
   const notice = $('notice'); clearTimeout(noticeTimer);
@@ -4486,7 +4518,7 @@ function updateMeter(now) {
   const ms = now - meter.start;
   if (ms >= 1000) { meter.fps = Math.round(meter.count * 1000 / ms); meter.count = 0; meter.start = now; }
   const { width, height } = app.canvas;
-  const text = (meter.fps ?? '–') + ' FPS · ' + width + ' × ' + height + ' px';
+  const text = (meter.fps ?? '–') + ' FPS · ' + width + ' × ' + height + ' px' + (app.R.direct ? ' · ' + T(app.R.noBlur ? 'sharpOnly' : 'compat') : '');
   if (meter.text !== text) { meter.node.textContent = text; meter.text = text; }
 }
 function attachMeter() {
@@ -5075,7 +5107,11 @@ function boot() {
       for (const f of readers) f();
     }
     if (!presentation) { input.hover(now); paintLabels(dt, now); }
-    if (app.R.missingPicture(app.drawn)) { useDirect(true, true); prev = 0; return; }
+    if (app.R.missingPicture(app.drawn)) {
+      if (app.R.direct) { app.R.noBlur = true; poke(); }
+      else useDirect(true, true);
+      prev = 0; return;
+    }
     updateMeter(now);
     /* a slow device gets a simpler picture instead of a slide show */
     if (app.shift) tune(); if ((app.drawn || app.idle) && prev && !document.hidden) {
@@ -5135,7 +5171,10 @@ function boot() {
     catch (e) {
       if (app.R.gl.isContextLost()) return;
       if (e instanceof GraphicsError && !app.R.direct) { useDirect(true, true); prev = 0; }
-      else { app.lost = true; fail(e); }
+      else if (e instanceof GraphicsError && !app.R.noBlur && app.list?.some(i => i.veil)) {
+        /* Even a driver unable to compile the coverage shader can keep ticking. */
+        app.R.noBlur = true; prev = 0; poke();
+      } else { app.lost = true; fail(e); }
     }
   }; requestAnimationFrame(loop);
 }

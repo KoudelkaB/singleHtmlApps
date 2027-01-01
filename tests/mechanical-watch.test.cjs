@@ -1701,17 +1701,32 @@ test('a phone checks the final picture once per rendering path without waiting f
   r.direct = true;
   assert.equal(r.missingPicture(true), false);
   assert.equal(reads.length, 2);
+  r.directBlur = true;
+  assert.equal(r.missingPicture(true), false);
+  assert.equal(r.missingPicture(false), true, 'check the direct blur shader separately');
+  r.noBlur = true;
+  assert.equal(r.missingPicture(true), false);
+  assert.equal(reads.length, 3);
 });
 
-test('compatibility mode draws real parts without motion blur at high speed', () => {
-  const e = loaded('k1');
-  e.R.direct = true; e.speed = 3600;
-  const frames = watch(e, .1);
-  assert.ok(e.S.clockT > 300);
-  assert.equal(e.seen, e.S, 'the current positions are used directly');
-  for (const items of frames) {
-    assert.ok(items.length > 10);
-    assert.ok(items.every(i => i.mesh && i.m && !i.veil && !i.copies));
+test('compatibility mode blurs fast parts without offscreen shading and stops sharply', () => {
+  for (const id of IDS) {
+    const e = loaded(id);
+    e.R.direct = true;
+    e.R.bake = () => assert.fail('direct rendering must not precompute HDR textures');
+    for (const speed of [60, 3600]) {
+      e.speed = speed;
+      const items = watch(e, .1).at(-1);
+      assert.ok(items.some(i => i.veil), id + ' rotating parts at ' + speed);
+      assert.ok(items.some(i => i.copies), id + ' swinging parts at ' + speed);
+    }
+    assert.ok(e.S.clockT > 300);
+    e.paused = true;
+    assert.ok(e.items(1 / 60).every(i => !i.copies && !i.veil), id + ' paused');
+    e.paused = false; e.R.noBlur = true;
+    const sharp = watch(e, .05).at(-1);
+    assert.equal(e.seen, e.S);
+    assert.ok(sharp.every(i => i.mesh && i.m && !i.veil && !i.copies), id + ' shader fallback');
   }
 });
 
