@@ -1710,19 +1710,37 @@ ${DUSK}
 ${FINISH_HEAD}
   float glowShare=1.;
 ${FINISH_TAIL}`;
-const FS_OUT = `#version 300 es
-precision highp float; precision highp sampler2DShadow; in vec2 uv; out vec4 o; uniform sampler2D uC,uA,uB,uK,uKy,uM,uG,uMG; uniform highp sampler2D uD,uMD,uFr; uniform sampler2DShadow uSh; uniform mat4 uToL;
-uniform highp sampler2D uDim; uniform sampler2D uL; uniform float uHalf,uRad,uLit; uniform vec2 uZ,uPx,uMs; uniform vec4 uBox,uFall; uniform vec3 uBg0,uBg1; uniform float uTime,uBl,uSel,uMv,uCast,uGh,uMGh,uShPx,uBias,uNoise,uDry;
+/* Only one shadow source is used at a time. Compile it into the program
+   so both variants fit the same 13 texture units, including hover and selection.
+   The final two slots always use nearest filtering without depth comparison. */
+const OUT_SAMPLERS = ['uC', 'uA', 'uB', 'uK', 'uKy', 'uM', 'uG', 'uMG', 'uL', 'uShadow', 'uD', 'uMD', 'uFr'];
+const DEPTH_UNIT = OUT_SAMPLERS.indexOf('uMD'), DEPTH_UNIT2 = OUT_SAMPLERS.indexOf('uFr');
+const OUT_CAST = `
+uniform sampler2DShadow uShadow; uniform mat4 uToL; uniform float uShPx,uBias;
+${EVEN}
+float dimmed(float d){
+  vec4 l=uToL*vec4(vec3(uv,d)*2.-1.,1.);
+  vec3 s=l.xyz/l.w*.5+.5;
+  if(s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.) return even(uShadow,vec3(s.xy,s.z-uBias),uShPx);
+  return 1.;
+}`;
+const OUT_SOFT = `
+uniform highp sampler2D uShadow; uniform vec2 uZ; uniform float uRad;
+/* from the four nearest points of the small picture those at the same depth count */
+float dimmed(float d){ if(texture(uShadow,uv).r>.999) return 1.; float z=uZ.y/(d*2.-1.+uZ.x),s=0.,w=0.; ivec2 n=textureSize(uShadow,0); vec2 t=uv*vec2(n)-.5,i=floor(t),f=t-i; for(int k=0;k<4;k++){ ivec2 j=ivec2(k&1,k>>1); vec2 q=texelFetch(uShadow,clamp(ivec2(i)+j,ivec2(0),n-1),0).rg,e=mix(1.-f,f,vec2(j)); float c=(e.x*e.y+.01)*(max(1.-abs(q.g-z)/uRad*3.,0.)+1e-3); s+=q.r*c; w+=c; } return s/w; }
+`;
+const FS_OUT = half => `#version 300 es
+precision highp float; precision highp sampler2DShadow; in vec2 uv; out vec4 o;
+uniform sampler2D uC,uA,uB,uK,uKy,uM,uG,uMG,uL; uniform highp sampler2D uD,uMD,uFr;
+uniform vec2 uPx,uMs; uniform vec4 uBox,uFall; uniform vec3 uBg0,uBg1; uniform float uTime,uBl,uSel,uMv,uCast,uGh,uMGh,uNoise,uDry,uLit;
 bool in4(vec4 b){ return uv.x>b.x&&uv.y>b.y&&uv.x<b.z&&uv.y<b.w; }
 ${TONE}
 ${DUSK}
-${EVEN}
-/* from the four nearest points of the small picture those at the same depth count */
-float dimmed(float d){ if(texture(uDim,uv).r>.999) return 1.; float z=uZ.y/(d*2.-1.+uZ.x),s=0.,w=0.; ivec2 n=textureSize(uDim,0); vec2 t=uv*vec2(n)-.5,i=floor(t),f=t-i; for(int k=0;k<4;k++){ ivec2 j=ivec2(k&1,k>>1); vec2 q=texelFetch(uDim,clamp(ivec2(i)+j,ivec2(0),n-1),0).rg,e=mix(1.-f,f,vec2(j)); float c=(e.x*e.y+.01)*(max(1.-abs(q.g-z)/uRad*3.,0.)+1e-3); s+=q.r*c; w+=c; } return s/w; }
+${half ? OUT_SOFT : OUT_CAST}
 ${FINISH_HEAD}
   if(uLit>0.){ vec2 e=uPx*.5; c.rgb+=vec3(.30,.55,.75)*(texture(uL,uv+e).r+texture(uL,uv-e).r+texture(uL,uv+vec2(e.x,-e.y)).r+texture(uL,uv+vec2(-e.x,e.y)).r)*.25*(.2+.8*min(dot(c.rgb,vec3(.45,.9,.15)),1.)); }
   vec4 m=vec4(0); if(uMv>0.&&in4(uBox)) m=texture(uM,uv*uMs);
-  if(uCast>0.&&in4(uFall)&&m.a<.99&&c.a>0.){ float d=texture(uD,uv).r,ky=texture(uKy,uv).r; if(d<1.&&ky<.985){ /* the lamp reaches this place */ float sh=1.; if(uHalf>0.) sh=dimmed(d); else { vec4 l=uToL*vec4(vec3(uv,d)*2.-1.,1.); vec3 s=l.xyz/l.w*.5+.5; if(s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.) sh=even(uSh,vec3(s.xy,s.z-uBias),uShPx); } if(sh<.998) c.rgb*=1.-(1.-ky)*(1.-sh)*vec3(1.01,1.,.92); /* the lamp is warmer than what is left without it */ } }
+  if(uCast>0.&&in4(uFall)&&m.a<.99&&c.a>0.){ float d=texture(uD,uv).r,ky=texture(uKy,uv).r; if(d<1.&&ky<.985){ /* the lamp reaches this place */ float sh=dimmed(d); if(sh<.998) c.rgb*=1.-(1.-ky)*(1.-sh)*vec3(1.01,1.,.92); /* the lamp is warmer than what is left without it */ } }
   c=c*(1.-m.a)+m; ao=mix(ao,1.,m.a*uDry); /* it may belong only to what is behind the moving parts */
   vec4 g=vec4(0),mg=g; if(uMGh>0.) mg=texture(uMG,uv); if(uGh>0.){ g=texture(uG,uv); if(m.a>0.&&g.a>0.&&texture(uMD,uv*uMs).r<texture(uFr,uv).r) g*=1.-m.a; } g*=uMGh>1.?1.-min(mg.a*uMGh,1.):1.-smoothstep(0.,.02,mg.a); /* only the nearest see-through surface is seen; behind a blurred one the others show as long as it leaves them free */ c=c*(1.-g.a)+g; c=c*(1.-mg.a)+mg;
   float glowShare=1.-m.a*uDry;
@@ -1855,7 +1873,7 @@ class Cadence {
   constructor() { this.reset(); }
   reset() {
     this.last = null; this.elapsed = this.count = this.missed = this.fast = this.slow = 0;
-    this.hz = null; this.target = 60;
+    this.hz = this.skipped = null; this.target = 60;
   }
   get budget() { return 1000 / this.target; }
   tick(t, gpu) {
@@ -1866,6 +1884,7 @@ class Cadence {
     this.count++; this.elapsed += dt;
     if (this.elapsed < 500) return;
     this.hz = Math.round(this.count * 1000 / this.elapsed);
+    this.skipped = Math.round(this.missed * 1000 / this.elapsed);
     const rate = (this.count - this.missed) * 1000 / this.elapsed;
     this.fast = rate >= 105 && !(gpu > 9.5) ? this.fast + 1 : 0;
     this.slow = rate < 90 || gpu > 11 ? this.slow + 1 : 0;
@@ -1879,7 +1898,7 @@ class GraphicsError extends Error {
   constructor(message, effect, status) { super(message); this.effect = effect; this.status = status; }
 }
 const shaderEffect = {
-  ao: 'ao', z: 'ao', blur: 'ao', flat: 'shadow', bloom: 'bloom', cast: 'soft', even: 'soft',
+  ao: 'ao', z: 'ao', blur: 'ao', flat: 'shadow', bloom: 'bloom', cast: 'soft', even: 'soft', outSoft: 'soft',
   cube: 'metal', main: 'metal', lite: 'metal', polished: 'shadow', unshadowed: 'metal',
   compact: 'post', directRing: 'motion', litRing: 'ringLight', direct: 'basic', show: 'still', span: 'span'
 };
@@ -1969,7 +1988,7 @@ function capabilities(gl) {
     formats[colour] = { base, routes };
   }
   const hdr = !!formats.RGBA16F, post = hdr || !!formats.RGBA8;
-  return { buffers, attachments, units, mrt, half, probes, formats, hdr, post, depth, layers: post && depth && units >= 16,
+  return { buffers, attachments, units, mrt, half, probes, formats, hdr, post, depth, layers: post && depth && units >= OUT_SAMPLERS.length,
     rg: hdr && !probe(['RG16F']).error, packed: full && !probe(['R11F_G11F_B10F']).error, float: full && !probe(['RGBA32F']).error };
 }
 
@@ -1987,7 +2006,7 @@ class Renderer {
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     if (this.aniso) this.anisotropy = Math.min(8, gl.getParameter(this.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
     this.scale = 1; this.level = level; this.flow = flow; this.w = this.h = 0; this.fbo = {}; this.tex = {}; this.size = {}; this.top = {}; this.casts = {}; this.ms = {}; this.time = 0; this.rooms = new Map(); this.reads = {};
-    /* shadow maps are also read as plain depth, always from the units 12 and 13 */ const plain = gl.createSampler(); for (const [k, x] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(plain, k, x); gl.bindSampler(12, plain); gl.bindSampler(13, plain); this.big = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    /* Shadow maps can also be sampled as plain depth. */ const plain = gl.createSampler(); for (const [k, x] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(plain, k, x); gl.bindSampler(DEPTH_UNIT, plain); gl.bindSampler(DEPTH_UNIT2, plain); this.big = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.limit = Math.min(this.big, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
     /* a program is compiled when it is needed for the first time: a slow device never waits for the ones it does not use */
     this.P = {}; this.early = {}; this.frames = 0; this.newest = -9;
@@ -2000,8 +2019,17 @@ class Renderer {
       ...Object.fromEntries(['ring', 'bare', 'mixed', 'skin'].flatMap(k => [
         [k, () => [VS_RING(k), FS_RING(k, single)]], [k + 'Mask', () => [VS_RING(k), FS_RING(k, 'mask')]]
       ])),
-      bake: () => [VS_FULL, FS_BAKE], flat: () => [VS_FLAT, FS_FLAT], far: () => [VS_FULL, FS_FAR], span: () => [VS_FULL, FS_SPAN], lit: () => [VS_MAIN, FS_LIT], cube: () => [VS_FULL, FS_CUBE], z: () => [VS_FULL, FS_Z], ao: () => [VS_FULL, FS_AO], blur: () => [VS_FULL, FS_BLUR(false)], even: () => [VS_FULL, FS_BLUR(true)], cast: () => [VS_FULL, FS_CAST], bloom: () => [VS_FULL, FS_BLOOM], out: () => [VS_FULL, FS_OUT], last: () => [VS_FULL, FS_LAST], show: () => [VS_FULL, FS_SHOW], trail: () => [VS_TRAIL, FS_TRAIL], near: () => [VS_TRAIL, FS_NONE], hold: () => [VS_FULL, FS_HOLD], hide: () => [VS_MAIN, FS_HIDE], lay: () => [VS_LAY, FS_LAY] };
-    for (const k in src) Object.defineProperty(this.P, k, { configurable: true, get: () => { this.newest = this.frames; let p; try { p = this.prog(...src[k](), this.early[k]); } catch (e) { if (e instanceof GraphicsError) e.effect = shaderEffect[k] || 'layers'; throw e; } Object.defineProperty(this.P, k, { value: p }); return p; } });
+      bake: () => [VS_FULL, FS_BAKE], flat: () => [VS_FLAT, FS_FLAT], far: () => [VS_FULL, FS_FAR], span: () => [VS_FULL, FS_SPAN], lit: () => [VS_MAIN, FS_LIT], cube: () => [VS_FULL, FS_CUBE], z: () => [VS_FULL, FS_Z], ao: () => [VS_FULL, FS_AO], blur: () => [VS_FULL, FS_BLUR(false)], even: () => [VS_FULL, FS_BLUR(true)], cast: () => [VS_FULL, FS_CAST], bloom: () => [VS_FULL, FS_BLOOM], out: () => [VS_FULL, FS_OUT(false)], outSoft: () => [VS_FULL, FS_OUT(true)], last: () => [VS_FULL, FS_LAST], show: () => [VS_FULL, FS_SHOW], trail: () => [VS_TRAIL, FS_TRAIL], near: () => [VS_TRAIL, FS_NONE], hold: () => [VS_FULL, FS_HOLD], hide: () => [VS_MAIN, FS_HIDE], lay: () => [VS_LAY, FS_LAY] };
+    for (const k in src) Object.defineProperty(this.P, k, { configurable: true, get: () => {
+      this.newest = this.frames;
+      const pending = this.early[k] || this.link(...src[k]());
+      delete this.early[k];
+      let program;
+      try { program = this.prog(pending); }
+      catch (e) { if (e instanceof GraphicsError) e.effect = shaderEffect[k] || 'layers'; throw e; }
+      Object.defineProperty(this.P, k, { value: program });
+      return program;
+    } });
     this.own = new Map(); this.aside = gl.getExtension('KHR_parallel_shader_compile'); this.making = null; this.made = 0; this.pass = { n: 0 };
     this.q = new Float32Array(20); this.empty = gl.createVertexArray(); this.white = this.texture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.pickInit();
     this.touch = !!window.matchMedia?.('(pointer:coarse)').matches;
@@ -2009,9 +2037,33 @@ class Renderer {
     this.checked = new Set(); this.direct = !caps.layers; this.basic = false;
     this.still = null; this.job = null; this.moved = new Map(); this.quota = 2e7; this.hurry = false; this.state = ''; this.gap = 16; this.spent = 0; this.since = null;
   }
-  link(v, f, look) { const gl = this.gl, p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (look && !gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new GraphicsError(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); return p; }
-  prog(v, f, p = this.link(v, f, true)) {
-    const gl = this.gl; if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new GraphicsError(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } return { p, u };
+  /* Submit both stages before asking for the result. Inspect the individual
+     compiler logs only on failure, and release shader objects after linking. */
+  link(v, f) {
+    const gl = this.gl, p = gl.createProgram(), shaders = [];
+    for (const [type, source] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
+      const h = gl.createShader(type);
+      gl.shaderSource(h, source); gl.compileShader(h); gl.attachShader(p, h);
+      shaders.push(h);
+    }
+    gl.linkProgram(p);
+    return { p, shaders };
+  }
+  prog({ p, shaders }) {
+    const gl = this.gl;
+    const failed = !gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost();
+    const log = failed && [gl.getProgramInfoLog(p), ...shaders.map(h => gl.getShaderInfoLog(h))];
+    for (const h of shaders) { gl.detachShader(p, h); gl.deleteShader(h); }
+    if (failed) {
+      gl.deleteProgram(p);
+      throw new GraphicsError(log.filter(Boolean).join('\n'));
+    }
+    const u = {};
+    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
+      const a = gl.getActiveUniform(p, i);
+      u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name);
+    }
+    return { p, u };
   }
   texture(src, w, h, o = {}) {
     const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !!o.flip);
@@ -2135,7 +2187,7 @@ class Renderer {
     const gl = this.gl, hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1), id = hw + ',' + hh; if (this.size.dim !== id) { for (const k of ['da', 'dim']) { this.target(k, hw, hh, gl.RG16F, gl.RG, gl.HALF_FLOAT, k === 'dim' ? gl.LINEAR : gl.NEAREST); this.complete('soft'); } this.size.dim = id; }
     if (first) for (const k of ['da', 'dim']) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo[k]); gl.clearColor(1, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.clearColor(0, 0, 0, 0); /* everything else starts empty */ }
     gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    this.full(this.P.cast, this.fbo.da, hw, hh, u => { ['uD', 'uKy', 'uSh'].forEach((k, i) => gl.uniform1i(u[k], i)); this.bind(0, this.tex.SZ); this.bind(1, this.tex.SKey); this.bind(2, this.tex.shM); gl.uniform1i(u.uShD, 12); this.bind(12, this.tex.shM); gl.uniformMatrix4fv(u.uToL, false, M4.mul(v.LVP, M4.inv(v.VP))); gl.uniform2f(u.uZ, v.P[10], v.P[14]); gl.uniform1f(u.uSoft, v.soft); gl.uniform1f(u.uTop, this.top.shM); gl.uniform1f(u.uShPx, 1 / this.size.shM); gl.uniform1f(u.uBias, v.bias(this.size.shM)); gl.uniform1i(u.uTaps, n); }, box);
+    this.full(this.P.cast, this.fbo.da, hw, hh, u => { ['uD', 'uKy', 'uSh'].forEach((k, i) => gl.uniform1i(u[k], i)); this.bind(0, this.tex.SZ); this.bind(1, this.tex.SKey); this.bind(2, this.tex.shM); gl.uniform1i(u.uShD, DEPTH_UNIT); this.bind(DEPTH_UNIT, this.tex.shM); gl.uniformMatrix4fv(u.uToL, false, M4.mul(v.LVP, M4.inv(v.VP))); gl.uniform2f(u.uZ, v.P[10], v.P[14]); gl.uniform1f(u.uSoft, v.soft); gl.uniform1f(u.uTop, this.top.shM); gl.uniform1f(u.uShPx, 1 / this.size.shM); gl.uniform1f(u.uBias, v.bias(this.size.shM)); gl.uniform1i(u.uTaps, n); }, box);
     this.full(this.P.even, this.fbo.dim, hw, hh, u => { this.bind(0, this.tex.da); gl.uniform1i(u.uT, 0); gl.uniform2f(u.uPx, 1 / hw, 1 / hh); gl.uniform1f(u.uRad, v.cam.aoRadius); }, box);
   }
   maskInit(w, h) { const id = w + ',' + h; if (this.size.mask !== id) { this.size.mask = id; const gl = this.gl; this.target('mask', w, h, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR); } }
@@ -2272,9 +2324,29 @@ class Renderer {
   /* The shader for parts knows fourteen finishes of metal, wood and stone. A program made for only one of them draws the same picture in about a seventh less time. So if the graphics card has a lot to do, they are made
      one after the other on the side, where the browser can do that without holding up anything else. Until one is ready, the common one is used. */
   tuned(kind, fin) {
-    const gl = this.gl, all = this.P[kind], now = performance.now(), m = this.making, id = kind + fin, t = this.own.get(id); if (t && t.u) return t; if (!this.aside || gl.isContextLost()) return all;
-    if (m && gl.getProgramParameter(m.p, this.aside.COMPLETION_STATUS_KHR)) { this.making = null; this.made = now; try { Object.assign(m, this.prog('', '', m.p)); } catch (e) { m.bad = true; } }
-    if (!t && !this.making && !this.held && this.spent > 6 && now - this.made > 250) this.own.set(id, this.making = { p: this.link(VS_MAIN, FS_MAIN(kind !== 'main', fin, kind === 'past', this.single)) }); if (performance.now() - now > 30) this.held = true; /* this browser waits for it after all, so this was the last one */ return all;
+    const all = this.P[kind];
+    if (!this.aside) return all;
+    const id = kind + fin, ready = this.own.get(id);
+    if (ready) return ready;
+    const gl = this.gl, m = this.making;
+    if (gl.isContextLost()) return all;
+    if (m) {
+      if (!gl.getProgramParameter(m.pending.p, this.aside.COMPLETION_STATUS_KHR)) return all;
+      this.making = null; this.made = performance.now();
+      try { this.own.set(m.id, this.prog(m.pending)); }
+      catch (e) {
+        if (!(e instanceof GraphicsError)) throw e;
+        this.own.set(m.id, m.fallback);
+      }
+    }
+    if (this.held || this.spent <= 6) return all;
+    const now = performance.now();
+    if (now - this.made > 250) {
+      const pending = this.link(VS_MAIN, FS_MAIN(kind !== 'main', fin, kind === 'past', this.single));
+      this.making = { pending, id, fallback: all };
+      if (performance.now() - now > 30) this.held = true; /* the browser waited for compilation */
+    }
+    return all;
   }
   /* takes the program p for the parts that follow; what is the same for all parts is told to it once */
   use(p) { if (this.now === p) return; this.now = p; this.gl.useProgram(p.p); this.u = p.u; if (p.pass !== this.pass.n) { p.pass = this.pass.n; this.tell(this.pass.v, this.pass.o); } }
@@ -2282,7 +2354,7 @@ class Renderer {
   shade(v, o) { this.pass = { v, o, n: this.pass.n + 1 }; this.last = this.now = null; this.use(this.P[o.maskOnly ? 'lightMask' : o.fine ? 'main' : 'lite']); }
   tell(v, o) {
     const gl = this.gl, u = this.u, n = this.size[o.map] || 1; gl.uniformMatrix4fv(u.uVP, false, v.VP); gl.uniformMatrix4fv(u.uLVP, false, o.LVP || v.LVP); gl.uniform3fv(u.uEye, v.cam.eye); gl.uniform3fv(u.uLight, v.L); gl.uniformMatrix3fv(u.uER, false, v.ER);
-    gl.uniform1f(u.uLod, this.envLod); gl.uniform1f(u.uEnc, this.hdr ? 0 : 1); gl.uniform1i(u.uEnv, 0); gl.uniform1i(u.uSh, 1); gl.uniform1i(u.uTex, 2); gl.uniform1i(u.uSh2, 3); if (u.uPast) { gl.uniform1i(u.uPast, 6); this.bind(6, o.past.tex); gl.uniform2i(u.uOff, ...o.past.at); } if (u.uShD) { gl.uniform1i(u.uShD, 12); gl.uniform1i(u.uSh2D, 13); this.bind(12, this.tex[o.map]); this.bind(13, this.tex[o.map2 || o.map]); gl.uniform1f(u.uSoft, o.soft || v.soft); gl.uniform2f(u.uTop, this.top[o.map], this.top[o.map2 || o.map]); } this.bind(0, this.env, gl.TEXTURE_CUBE_MAP); this.bind(1, this.tex[o.map]); this.bind(3, this.tex[o.map2 || o.map]); gl.uniform1f(u.uTwo, o.map2 ? 1 : 0); gl.uniform1f(u.uDepth, 0);
+    gl.uniform1f(u.uLod, this.envLod); gl.uniform1f(u.uEnc, this.hdr ? 0 : 1); gl.uniform1i(u.uEnv, 0); gl.uniform1i(u.uSh, 1); gl.uniform1i(u.uTex, 2); gl.uniform1i(u.uSh2, 3); if (u.uPast) { gl.uniform1i(u.uPast, 6); this.bind(6, o.past.tex); gl.uniform2i(u.uOff, ...o.past.at); } if (u.uShD) { gl.uniform1i(u.uShD, DEPTH_UNIT); gl.uniform1i(u.uSh2D, DEPTH_UNIT2); this.bind(DEPTH_UNIT, this.tex[o.map]); this.bind(DEPTH_UNIT2, this.tex[o.map2 || o.map]); gl.uniform1f(u.uSoft, o.soft || v.soft); gl.uniform2f(u.uTop, this.top[o.map], this.top[o.map2 || o.map]); } this.bind(0, this.env, gl.TEXTURE_CUBE_MAP); this.bind(1, this.tex[o.map]); this.bind(3, this.tex[o.map2 || o.map]); gl.uniform1f(u.uTwo, o.map2 ? 1 : 0); gl.uniform1f(u.uDepth, 0);
     gl.uniform1f(u.uUnit, v.cam.unit || 1); { const n2 = this.size[o.map2 || o.map] || 1; gl.uniform2f(u.uBias, o.bias || v.bias(n), o.bias || v.bias(n2)); if (u.uShPx) gl.uniform2f(u.uShPx, 1 / n, 1 / n2); } if (u.uTaps) gl.uniform1i(u.uTaps, o.taps || 1); if (u.uSeed) gl.uniform1f(u.uSeed, o.seed || 0); if (u.uTone) gl.uniform1f(u.uTone, o.tone ? 1 : 0);
   }
   /* the eye in the frame of the wheel m */
@@ -2411,11 +2483,34 @@ class Renderer {
   }
   /* c: names of the pictures to put together (see FS_OUT) */
   join(to, look, c) {
-    const gl = this.gl; if (!this.tex.shM) this.shadowInit('shM', 512); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); this.full(this.P.out, to, this.w, this.h, u => {
-      const t = this.tex, w = this.white; ['uC', 'uA', 'uB', 'uK', 'uKy', 'uM', 'uG', 'uMG', 'uD', 'uMD', 'uFr', 'uSh'].forEach((n, i) => gl.uniform1i(u[n], i));
-      [t[c.base], this.faults.has('ao') ? w : t[c.post + 'ao'], this.faults.has('bloom') ? w : t[c.post + 'u0'], c.sel ? t.mask : w, c.cast ? t[c.base + 'Key'] : w, c.move ? t.M : w, c.veil ? t.G : w, c.thin ? t.H : w, c.cast ? t[c.base + 'Z'] : w, c.move ? t.MZ : w, c.veil ? t.GZ : w].forEach((x, i) => this.bind(i, x)); this.bind(11, t.shM);
-      for (const [k, x] of [['uMv', c.move], ['uCast', c.cast], ['uGh', c.veil], ['uSel', c.sel], ['uDry', c.dry]]) gl.uniform1f(u[k], x ? 1 : 0); gl.uniform1f(u.uMGh, +c.thin || 0); gl.uniform2fv(u.uMs, c.move || [1, 1]); gl.uniform4fv(u.uBox, c.box || [0, 0, 1, 1]); gl.uniform4fv(u.uFall, c.fall || [0, 0, 1, 1]); gl.uniform2f(u.uPx, 1 / this.w, 1 / this.h); gl.uniform3fv(u.uBg0, look.bg0); gl.uniform3fv(u.uBg1, look.bg1); gl.uniform1f(u.uTime, c.still ? 0 : this.time); gl.uniform1i(u.uL, 15); this.bind(15, c.lit ? t.L : w); gl.uniform1f(u.uLit, c.lit ? 1 : 0); gl.uniform1f(u.uBl, this.faults.has('bloom') ? 0 : this.hdr ? 0.075 : 0.02); gl.uniform1f(u.uNoise, c.plain ? 0 : .012);
-      if (c.cast) { gl.uniformMatrix4fv(u.uToL, false, M4.mul(c.v.LVP, M4.inv(c.v.VP))); gl.uniform1f(u.uShPx, 1 / this.size.shM); gl.uniform1f(u.uBias, c.v.bias(this.size.shM)); gl.uniform2f(u.uZ, c.v.P[10], c.v.P[14]); gl.uniform1f(u.uRad, c.v.cam.aoRadius); } gl.uniform1f(u.uHalf, c.half ? 1 : 0); gl.uniform1i(u.uDim, 14); this.bind(14, c.half ? t.dim : w);
+    const gl = this.gl, program = c.half ? this.P.outSoft : this.P.out;
+    if (!c.half && !this.tex.shM) this.shadowInit('shM', 512);
+    gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST);
+    this.full(program, to, this.w, this.h, u => {
+      if (!program.samplersSet) {
+        OUT_SAMPLERS.forEach((name, i) => gl.uniform1i(u[name], i));
+        program.samplersSet = true;
+      }
+      const t = this.tex, w = this.white;
+      const inputs = [
+        t[c.base], this.faults.has('ao') ? w : t[c.post + 'ao'], this.faults.has('bloom') ? w : t[c.post + 'u0'],
+        c.sel ? t.mask : w, c.cast ? t[c.base + 'Key'] : w, c.move ? t.M : w, c.veil ? t.G : w, c.thin ? t.H : w,
+        c.lit ? t.L : w, c.half ? t.dim : t.shM, c.cast ? t[c.base + 'Z'] : w, c.move ? t.MZ : w, c.veil ? t.GZ : w
+      ];
+      for (let i = 0; i < inputs.length; i++) this.bind(i, inputs[i]);
+      gl.uniform1f(u.uMv, +!!c.move); gl.uniform1f(u.uCast, +!!c.cast); gl.uniform1f(u.uGh, +!!c.veil);
+      gl.uniform1f(u.uSel, +!!c.sel); gl.uniform1f(u.uDry, +!!c.dry); gl.uniform1f(u.uLit, +!!c.lit);
+      gl.uniform1f(u.uMGh, +c.thin || 0); gl.uniform2fv(u.uMs, c.move || [1, 1]);
+      gl.uniform4fv(u.uBox, c.box || ALL); gl.uniform4fv(u.uFall, c.fall || ALL);
+      gl.uniform2f(u.uPx, 1 / this.w, 1 / this.h); gl.uniform3fv(u.uBg0, look.bg0); gl.uniform3fv(u.uBg1, look.bg1);
+      gl.uniform1f(u.uTime, c.still ? 0 : this.time); gl.uniform1f(u.uNoise, c.plain ? 0 : .012);
+      gl.uniform1f(u.uBl, this.faults.has('bloom') ? 0 : this.hdr ? 0.075 : 0.02);
+      if (c.half) {
+        gl.uniform2f(u.uZ, c.v.P[10], c.v.P[14]); gl.uniform1f(u.uRad, c.v.cam.aoRadius);
+      } else if (c.cast) {
+        gl.uniformMatrix4fv(u.uToL, false, M4.mul(c.v.LVP, M4.inv(c.v.VP)));
+        gl.uniform1f(u.uShPx, 1 / this.size.shM); gl.uniform1f(u.uBias, c.v.bias(this.size.shM));
+      }
     }, c.parts);
   }
 
@@ -2759,6 +2854,10 @@ class Renderer {
       if (q.sync) gl.deleteSync(q.sync);
       gl.deleteBuffer(q.b);
     }
+    /* Visibility queries refer to the discarded static picture. In direct
+       mode answers() will never run to collect them. */
+    for (const { q } of this.asked || []) gl.deleteQuery(q);
+    this.asked = []; this.asking = this.busy = false; this.spent = 0;
     if (this.query) gl.deleteQuery(this.query);
     if (this.spanSync) gl.deleteSync(this.spanSync);
     if (this.spanB) gl.deleteBuffer(this.spanB);
@@ -2864,7 +2963,7 @@ class Renderer {
     if (!this.env) this.envInit(256);
     if (this.frames === 30 && this.aside) this.ahead('ring', 'bare', 'mixed', 'skin', 'bake', 'past'); if (!shift || LEVELS[this.level].fine) this.warm('main', 'z', 'ao', 'blur', 'bloom', 'out'); if (!shift) {
       this.warm('far', 'flat'); const f = FLOWS[this.flow];
-      if (f.edge > 4 && this.caps.rg && !this.faults.has('soft')) this.warm('cast', 'even');
+      if (f.edge > 4 && this.caps.rg && !this.faults.has('soft')) this.warm('cast', 'even', 'outSoft');
       if (f.trails !== false && items.some(i => i.speed)) this.warm('trail', 'near', 'hold', 'lay');
     } this.fine = null; const [w, h] = this.room(FLOWS[this.flow].out); this.sheet(w, h); let add = shift ? null : this.loose(items, cam, w, h);
     if (shift) this.job = this.still = null; else if (!add) { const id = [...cam.eye, ...cam.at, w, h].join(); if (!this.job || this.job.id !== id) this.job = { id, run: this.build(items, cam, w, h) }; if (this.work()) add = this.loose(items, cam, w, h); }
@@ -5032,6 +5131,7 @@ function paintCapabilities(r, active) {
   };
   row(['Výstupy / buffery', 'Outputs / attachments'], c.buffers + ' / ' + c.attachments);
   row(['Texturové jednotky', 'Texture units'], c.units);
+  row(['Potřeba pro vrstvy', 'Needed for layers'], OUT_SAMPLERS.length);
   row(['Max. rozměr', 'Max dimension'], r.limit + ' px');
   row(['Časovač GPU', 'GPU timer'], r.timer ? tx(['ano', 'yes']) : tx(['ne', 'no']));
   for (const p of c.probes) {
@@ -5065,6 +5165,7 @@ function paintDiagnostics() {
   row(['Režim', 'Renderer'], r.basic ? T('basic3D') : r.direct ? tx(['Bez vrstev', 'Single image']) : tx(['Vrstvy', 'Layered']));
   row(['Snímky / cíl', 'Frames / target'], (meter.fps ?? '–') + ' / ' + target + ' FPS');
   row(['Rytmus prohlížeče', 'Browser callbacks'], (visible.hz ?? '–') + ' / s');
+  row(['Vynecháno kvůli frontě', 'Skipped for GPU queue'], (visible.skipped ?? '–') + ' / s');
   row(['Čas na GPU', 'GPU time'], elapsed ? ms(elapsed) : r.timer ? '–' : tx(['nedostupný', 'unavailable']));
   row(['Odezva fronty (odhad)', 'Queue delay (est.)'], r.queue == null ? '–' : ms(r.queue));
   row(['Cílový čas snímku', 'Frame budget'], ms(1000 / target));
@@ -5091,7 +5192,10 @@ function paintDiagnostics() {
   if (!c.half) notes.push(tx(['WebGL nenabízí zápis do RGBA16F.', 'WebGL does not expose renderable RGBA16F.']));
   if (!c.post) notes.push(tx(['Chybí funkční barevný buffer s hloubkou D24.', 'No working colour buffer with D24 depth.']));
   if (!c.depth) notes.push(tx(['Samostatná mapa hloubky D24 neprošla kontrolou.', 'The D24 depth-only framebuffer failed.']));
-  if (c.units < 16) notes.push(tx(['Vrstvy vyžadují 16 texturových jednotek. K dispozici je ', 'Layers require 16 texture units. Available units ']) + c.units + '.');
+  if (c.units < OUT_SAMPLERS.length) notes.push(tx([
+    `Pro vrstvy je potřeba ${OUT_SAMPLERS.length} texturových jednotek. K dispozici je ${c.units}.`,
+    `Layers require ${OUT_SAMPLERS.length} texture units. Only ${c.units} are available.`
+  ]));
   if (active?.separate) {
     const combined = c.formats[active.mask].routes.some(p => !p.separate && !r.rejected.has(p.name));
     if (!c.mrt) notes.push(tx(['WebGL nabízí pouze jeden barevný výstup.', 'WebGL offers only one colour output.']));
@@ -5108,7 +5212,10 @@ function paintDiagnostics() {
   if (fx.post && m?.rejected) notes.push(tx(['Odmítnuté MSAA', 'Rejected MSAA']) + ' ' + m.rejected + '.');
   else if (fx.post && !fx.msaa && !r.basic && !r.faults.has('msaa') && fx.level === 0)
     notes.push(tx(['Pro tuto kombinaci formátů není MSAA dostupné.', 'MSAA is unavailable with these formats.']));
-  for (const [effect, why] of r.faults) notes.push(tx(labels[effect]) + ' (' + tx(labels[why]) + ').');
+  for (const [effect, why] of r.faults) {
+    if (effect === 'layers' && why === 'unsupported') continue; /* explained by the specific limit above */
+    notes.push(tx(labels[effect]) + ' (' + tx(labels[why]) + ').');
+  }
   $('gpuLimits').textContent = notes.join(' ') || tx(['Bez omezení kvality.', 'No quality limits.']);
 }
 

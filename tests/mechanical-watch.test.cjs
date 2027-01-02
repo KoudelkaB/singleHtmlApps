@@ -11,7 +11,7 @@ const pen = new Proxy({}, { get: (t, k) => /^create.*Gradient$/.test(String(k)) 
 const scope = vm.createContext({ console, performance, document: { createElement: () => ({ getContext: () => pen }) }, window: {} });
 const source = scripts(FILE).join('\n').replace(/\nboot\(\);\s*$/, '\n');
 /* wrapped in a function: global look-ups in a vm context are slow */
-vm.runInContext('(() => {' + source + `;globalThis.X = { slidingBridle, axes, DUSK, FS_OUT, FS_LAY, FINEST, FS_RING, VS_RING, FS_BAKE, FS_BLOOM, FS_SPAN, FS_HOLD, VS_TRAIL, FS_TRAIL, tabled, WIDE, TIMES, slabs, gaps, parted, joined, bared, filled, without, ring, veil, meet, ready: a => { ui.ready = a; }, MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, swingOf, oscToPhase, SPEEDS, nearSpeed, Pace, Cadence, capabilities, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, FS_FLAT, mark, pieces, crop, flowId, tune, controllers, actualLevel, readHash, hidePart, select, hasHidden, showAll, due, beatClock, swift, spun, spunTeeth, stays, spread, radical, gist, input, FS_MAIN, FS_HIDE, MAT, FIN, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
+vm.runInContext('(() => {' + source + `;globalThis.X = { slidingBridle, axes, DUSK, GraphicsError, OUT_SAMPLERS, FS_OUT, FS_LAY, FINEST, FS_RING, VS_RING, FS_BAKE, FS_BLOOM, FS_SPAN, FS_HOLD, VS_TRAIL, FS_TRAIL, tabled, WIDE, TIMES, slabs, gaps, parted, joined, bared, filled, without, ring, veil, meet, ready: a => { ui.ready = a; }, MODELS, INFO, TOURS, MODEL_TEXT, UI, GROUP_NAMES, GROUPS, ACTIONS, LAB, TRAIN, TICK, PHASES, Engine, M4, TAU, DEG, rot2, convexHit, springTorque, fuseeRadius, longitudeErrorKm, trainPeriods, phaseToOsc, swingOf, oscToPhase, SPEEDS, nearSpeed, Pace, Cadence, capabilities, Renderer, FLOWS, LEVELS, SHARP, bounds, girth, sides, OCT, NX, NY, FS_FLAT, mark, pieces, crop, flowId, tune, controllers, actualLevel, readHash, hidePart, select, hasHidden, showAll, due, beatClock, swift, spun, spunTeeth, stays, spread, radical, gist, input, FS_MAIN, FS_HIDE, MAT, FIN, sound: a => { ac = a; }, plateGeo, extrude, contour, loopArea, SD, use: a => { app = a; } };})()`, scope, { filename: FILE });
 const { X } = scope, { M4, TAU } = X, IDS = Object.keys(X.MODELS);
 const surface = { texture: () => null, upload: () => ({}), refill() {} };
 const built = {};
@@ -1755,9 +1755,38 @@ test('framebuffer selection checks mixed MSAA, prefers compact masks and can reu
   outputs = 1; calls.length = 0; r.caps = X.capabilities(gl);
   assert.ok(r.caps.layers && r.layerFormat().separate);
   assert.equal(calls.length, 0, 'never probe an output beyond the hardware limit');
-  units = 8;
-  assert.ok(!X.capabilities(gl).layers, 'the compositor still needs enough samplers');
+  outputs = 8; units = 13;
+  assert.ok(X.capabilities(gl).layers, '13 fragment texture units suffice on the Pixel');
+  units = 12;
+  assert.ok(!X.capabilities(gl).layers, 'below the limit use the single-image renderer');
   assert.equal(parts.size + buffers.size, 0, 'release all probes, including failed MSAA targets');
+});
+
+test('the two composite shaders share 13 texture units including highlights and transparent parts', () => {
+  const calls = new Map(), textures = [], names = [...X.OUT_SAMPLERS];
+  assert.equal(names.length, 13);
+  const gl = card({ uniform1i: (name, unit) => calls.set(name, unit) });
+  const u = Object.fromEntries(names.map(name => [name, name]));
+  const tex = new Proxy({}, { get: (_, k) => k });
+  const r = Object.assign(Object.create(X.Renderer.prototype), {
+    gl, tex, white: 'white', P: { out: { u }, outSoft: { u } }, faults: new Map(), w: 240, h: 320, size: { shM: 1024 },
+    full: (program, to, w, h, set) => set(program.u), bind: (i, t) => { textures[i] = t; }
+  });
+  const v = { VP: M4.id(), LVP: M4.id(), P: M4.id(), bias: () => .01, cam: { aoRadius: 2 } };
+  for (const half of [false, true]) {
+    const source = X.FS_OUT(half);
+    const uniforms = [...source.matchAll(/uniform (?:highp )?sampler2D(?:Shadow)? ([\w,]+);/g)].flatMap(m => m[1].split(','));
+    assert.deepEqual(uniforms.sort(), names.slice().sort(), 'only one shadow sampler is declared');
+    assert.equal(source.includes('uniform sampler2DShadow uShadow'), !half);
+    const c = { v, base: 'S', post: 's', cast: true, half, sel: true, lit: true, thin: 1, veil: true, move: [1, 1] };
+    r.join(null, {}, c);
+    assert.deepEqual([...calls.keys()], names);
+    assert.deepEqual([...calls.values()], names.map((_, i) => i));
+    assert.deepEqual(textures, ['S', 'sao', 'su0', 'mask', 'SKey', 'M', 'G', 'H', 'L', half ? 'dim' : 'shM', 'SZ', 'MZ', 'GZ']);
+    calls.clear(); r.join(null, {}, { ...c, lit: false });
+    assert.equal(calls.size, 0, 'each program assigns sampler uniforms only once');
+    assert.equal(textures[names.indexOf('uL')], 'white', 'unused highlight is replaced');
+  }
 });
 
 test('a separate mask pass preserves depth and resolves colour before reusing its MSAA storage', () => {
@@ -1836,6 +1865,48 @@ test('the 120 Hz target needs sustained fast callbacks and returns to 60 on sust
   assert.equal(p.level, 0);
   for (let i = 0; i < 45; i++) p.feed(16, 15, 1, 120);
   assert.ok(p.level > 0, 'a smoothness budget at 120 Hz leaves less time per frame');
+});
+
+test('queue skips are reported separately from browser callbacks and cleared on resume', () => {
+  const c = new X.Cadence();
+  c.tick(0);
+  for (let i = 1; i <= 50; i++) { if (i % 5) c.missed++; c.tick(i * 10); }
+  assert.equal(c.hz, 100); assert.equal(c.skipped, 80);
+  for (let i = 51; i <= 100; i++) c.tick(i * 10);
+  assert.equal(c.skipped, 0);
+  c.tick(2000); assert.equal(c.skipped, null);
+});
+
+test('changing renderer releases pending visibility queries and the previous GPU timings', () => {
+  const deleted = [];
+  const r = Object.assign(Object.create(X.Renderer.prototype), {
+    gl: card({ deleteQuery: q => deleted.push(q) }), asked: [{ q: 'a' }, { q: 'b' }], query: 'timer',
+    tex: {}, fbo: {}, reads: {}, ms: {}, checked: new Set(), faults: new Map(),
+    queue: 85, spent: 95, asking: true, busy: true
+  });
+  r.resetTargets(); r.resetTargets();
+  assert.deepEqual(deleted, ['a', 'b', 'timer']);
+  assert.ok(!r.busy && !r.asking && !r.queue && !r.spent && !r.asked.length);
+});
+
+test('shaders are linked before checking status and temporary objects are released on either outcome', () => {
+  for (const ok of [true, false]) {
+    const log = [];
+    const gl = card({
+      VERTEX_SHADER: 2, FRAGMENT_SHADER: 3, LINK_STATUS: 4, ACTIVE_UNIFORMS: 5,
+      createShader: type => type, compileShader: type => log.push('compile' + type),
+      getShaderParameter: () => assert.fail('would block before the second stage is compiled'),
+      getShaderInfoLog: () => 'compiler log', getProgramInfoLog: () => 'link log',
+      isContextLost: () => false, linkProgram: () => log.push('link'),
+      getProgramParameter: (p, key) => key === 4 ? ok : 0,
+      detachShader: (_, type) => log.push('detach' + type), deleteShader: type => log.push('delete' + type),
+      deleteProgram: () => log.push('discard')
+    });
+    const r = Object.assign(Object.create(X.Renderer.prototype), { gl }), pending = r.link('vertex', 'fragment');
+    if (ok) r.prog(pending);
+    else assert.throws(() => r.prog(pending), /link log\ncompiler log/);
+    assert.deepEqual(log, ['compile2', 'compile3', 'link', 'detach2', 'delete2', 'detach3', 'delete3', ...(ok ? [] : ['discard'])]);
+  }
 });
 
 test('GPU timers never wait for the GPU and discard disjoint and shader compilation samples', () => {
@@ -1923,12 +1994,12 @@ test('a veil never reads a render target left bound by the previous pass', () =>
 
 test('a fast graphics program for one kind of surface is made on the side and used only when it is ready', () => {
   const done = new Set(), begun = [], gl = card({ getProgramParameter: (p, k) => k !== 'READY' || done.has(p), isContextLost: () => false }), main = { p: 'main' }, lite = { p: 'lite' };
-  const card1 = (o = {}) => Object.assign(Object.create(X.Renderer.prototype), { gl, P: { main, lite }, own: new Map(), aside: { COMPLETION_STATUS_KHR: 'READY' }, making: null, made: -1e9, spent: 12, link: (v, f) => { const p = { f }; begun.push(p); return p; }, prog: (v, f, p) => ({ p, u: {} }) }, o), r = card1();
+  const card1 = (o = {}) => Object.assign(Object.create(X.Renderer.prototype), { gl, P: { main, lite }, own: new Map(), aside: { COMPLETION_STATUS_KHR: 'READY' }, making: null, made: -1e9, spent: 12, link: (v, f) => { const p = { f }; begun.push(p); return { p }; }, prog: ({ p }) => ({ p, u: {} }) }, o), r = card1();
   assert.equal(r.tuned('main', 5), main, 'at first the common one'); assert.equal(begun.length, 1); assert.match(begun[0].f, /#define uFin 5\b/); assert.equal(r.tuned('main', 3), main); assert.equal(r.tuned('lite', 5), lite); assert.equal(begun.length, 1, 'one after the other'); assert.equal(r.tuned('main', 5), main, 'it is not waited for');
   done.add(begun[0]); r.tuned('main', 3); assert.equal(r.tuned('main', 5).p, begun[0], 'now it is ready'); assert.equal(begun.length, 1, 'with a pause before the next one'); r.made = -1e9; assert.equal(r.tuned('main', 3), main); assert.equal(begun.length, 2); assert.match(begun[1].f, /#define uFin 3\b/);
-  /* one that cannot be made is not tried again */ r.prog = () => { throw new Error('no'); }; done.add(begun[1]); r.tuned('main', 3); r.made = -1e9; for (let i = 0; i < 5; i++) assert.equal(r.tuned('main', 3), main); assert.equal(begun.length, 2);
+  /* one that cannot be made is not tried again */ r.prog = () => { throw new X.GraphicsError('no'); }; done.add(begun[1]); r.tuned('main', 3); r.made = -1e9; for (let i = 0; i < 5; i++) assert.equal(r.tuned('main', 3), main); assert.equal(begun.length, 2);
   begun.length = 0; for (const o of [{ spent: 2 }, { aside: null }]) { const q = card1(o); for (let i = 0; i < 5; i++) assert.equal(q.tuned('main', i), main); } assert.equal(begun.length, 0, 'only if the graphics card has much to do and the browser can do it on the side');
-  const slow = card1({ link: (v, f) => { const p = { f }, t = performance.now(); begun.push(p); done.add(p); while (performance.now() - t < 40); return p; } }); for (let i = 0; i < 6; i++) { slow.tuned('main', i); slow.made = -1e9; } assert.equal(begun.length, 1, 'a browser that makes the page wait for it does so only once'); assert.equal(slow.tuned('main', 0).p, begun[0], 'what has been made is used');
+  const slow = card1({ link: (v, f) => { const p = { f }, t = performance.now(); begun.push(p); done.add(p); while (performance.now() - t < 40); return { p }; } }); for (let i = 0; i < 6; i++) { slow.tuned('main', i); slow.made = -1e9; } assert.equal(begun.length, 1, 'a browser that makes the page wait for it does so only once'); assert.equal(slow.tuned('main', 0).p, begun[0], 'what has been made is used');
   for (const fine of [true, false]) assert.match(X.FS_MAIN(!fine), /#define uFin int\(/, 'the common one asks for the kind of surface');
   /* what is the same for all parts is told to every program once in each pass */
   const told = [], q = card1({ pass: { n: 0 }, tell() { told.push(this.u); } }), a = { p: 'a', u: 1 }, b = { p: 'b', u: 2 }; q.P.main = a; for (let pass = 0; pass < 2; pass++) { told.length = 0; q.shade({}, { fine: true }); for (const p of [a, b, a, b, b]) q.use(p); assert.deepEqual(told, [1, 2]); assert.equal(q.u, 2); }
@@ -2266,8 +2337,8 @@ test('something blurred and see-through hides what is behind it only for its sha
 });
 
 test('nothing that lies behind a smeared part is seen on it: neither its ambient occlusion nor a see-through part', () => {
-  /* the shaders themselves, for grey: what the smear is brightened by is what the finished picture takes off */ const L = glsl(X.FS_LAY), out = glsl(X.FS_OUT), laid = (c, a, ao, only = 0, near = .5) => L.set({ gl_FragCoord: [4.5, 4.5, 0, 1], uF: { size: [8, 8], at: () => [c * a, c * a, c * a, a] }, uD: { size: [8, 8], at: () => [near, 0, 0, 1] }, uA: even(ao), uQ: [1, 1, 0, 0], uS: [8, 8], uPx: [1 / 8, 1 / 8], uN: 1, uOnly: only, uDusk: ao < 1 ? 1 : 0, uGrid: 0 }).call('main') === glsl.GONE ? null : [...L.get('o'), L.get('gl_FragDepth')];
-  assert.ok(/vec3 x=c\.rgb\*dusk\(ao,c\.rgb\)/.test(X.FS_OUT)); for (const ao of [.15, .25, .5, .8, 1]) for (const c of [.05, .3, .9, 1.4, 2.6, 7]) for (const a of [.2, 1]) { const o = laid(c, a, ao), x = o[0] / a, dusk = x => out.call('dusk', ao, [x, x, x]); near(o[3], a, 1e-9, 'its share stays'); near(x * dusk(x) / c, 1, .012, `occlusion ${ao}, brightness ${c}`); assert.ok(ao > .9 || dusk(c) < .97, 'otherwise it would be seen'); near(o[4], .5, 1e-9, 'as deep as the nearest copy'); }
+  /* the shaders themselves, for grey: what the smear is brightened by is what the finished picture takes off */ const L = glsl(X.FS_LAY), out = glsl(X.FS_OUT(false)), laid = (c, a, ao, only = 0, near = .5) => L.set({ gl_FragCoord: [4.5, 4.5, 0, 1], uF: { size: [8, 8], at: () => [c * a, c * a, c * a, a] }, uD: { size: [8, 8], at: () => [near, 0, 0, 1] }, uA: even(ao), uQ: [1, 1, 0, 0], uS: [8, 8], uPx: [1 / 8, 1 / 8], uN: 1, uOnly: only, uDusk: ao < 1 ? 1 : 0, uGrid: 0 }).call('main') === glsl.GONE ? null : [...L.get('o'), L.get('gl_FragDepth')];
+  assert.ok(/vec3 x=c\.rgb\*dusk\(ao,c\.rgb\)/.test(X.FS_OUT(false))); for (const ao of [.15, .25, .5, .8, 1]) for (const c of [.05, .3, .9, 1.4, 2.6, 7]) for (const a of [.2, 1]) { const o = laid(c, a, ao), x = o[0] / a, dusk = x => out.call('dusk', ao, [x, x, x]); near(o[3], a, 1e-9, 'its share stays'); near(x * dusk(x) / c, 1, .012, `occlusion ${ao}, brightness ${c}`); assert.ok(ao > .9 || dusk(c) < .97, 'otherwise it would be seen'); near(o[4], .5, 1e-9, 'as deep as the nearest copy'); }
   /* see-through parts come later: solid ones hide them where they are for more than half of the time */ assert.equal(laid(1, .45, 1, -1), null); assert.ok(laid(1, .55, 1, -1)); assert.equal(laid(1, .002, 1), null, 'next to nothing is left out'); assert.ok(laid(1, .01, 1));
   /* in the picture of the moving parts it is known before a smear is laid in */ const { NX, NY } = X, done = () => {}, cam = { ...CAM, aoRadius: 2 }, log = [];
   const r = Object.create(X.Renderer.prototype), v = r.look(cam, 1.6, 1600, 1000), arm = { count: 3 }, item = (mesh, o) => ({ key: mesh, mesh, turn: 0, alpha: 1, hot: 0, mat: {}, moves: true, id: 1, c: [0, 0, 0], lo: [-9, -9, -1], hi: [9, 9, 1], m: M4.pose(0, 0, 30, 0), ...o }), still = { v, w: 1600, h: 1000, has: new Set(), known: new Map(), clean: false, span: null };
