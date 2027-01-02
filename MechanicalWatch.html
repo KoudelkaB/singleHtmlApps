@@ -185,7 +185,12 @@ summary{cursor:pointer;color:var(--ink);font-size:14px}
 #diagnostics summary{color:var(--brass);padding:11px 12px;font-weight:600}
 #diagnostics dl{margin:0;padding:0 12px 10px;display:grid;grid-template-columns:1fr 1.15fr;gap:4px 8px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #diagnostics dd{text-align:right;margin:0;color:var(--ink)}
-#diagnostics p{margin:0;padding:9px 12px;border-top:1px solid var(--line)}
+#diagnostics p{margin:0;padding:9px 12px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#gpuCaps{margin:0;padding:0;scroll-margin-top:68px}
+#gpuCaps dl{grid-template-columns:1.55fr minmax(min(50%,8em),1fr)}
+#gpuCaps dt,#gpuCaps dd{padding-block:3px}
+#gpuCaps .chosen{color:var(--brass);font-weight:600}
+#gpuName{padding:0 12px 8px;overflow-wrap:anywhere}
 #display .sw[aria-checked=true] i{background:var(--brass)}
 #read #stats{display:flex;gap:6px;color:#ffda8b;font-size:13px;font-weight:500;align-items:center;white-space:nowrap}
 #read:has(#stats)~#legend{top:82px}
@@ -1475,7 +1480,7 @@ void main(){
   if(uHot>0.) c+=vec3(.30,.55,.75)*uHot*(.12+.75*pow(1.-min(vB.w,1.),2.))*SHINE(c);
   if(alpha<1.){ float f=pow(1.-min(vB.w,1.),2.5); alpha=clamp(alpha+f*.75*min(1.,alpha*5.),0.,1.); } alpha*=time;
   float dim=${kind === 'skin' ? 'clamp(dot(vA.rgb,vec3(.3,.6,.1))/max(dot(c,vec3(.3,.6,.1)),1e-4),0.,1.)' : '1.'}; if(uTone>0.){ if(seen<1.){ vec3 b=vec3(.18,.21,.24); c=max(tone(mix(b,c,alpha))-tone(b)*(1.-alpha),0.)/max(alpha,1e-3); } else c=tone(c); }
-  o=vec4(c*alpha,alpha); oK=vec4(dim*alpha,0,0,alpha); }`;
+  o=vec4(c*alpha,alpha); oK=vec4(dim*alpha,0,0,alpha); ${single === 'mask' ? 'o=oK;' : ''} }`;
 /* fin: only for parts with this finish, see tuned() */
 const FS_MAIN = (lite, fin, past, single) => `#version 300 es
 ${lite ? '#define LITE\n' : ''}precision highp float; precision highp int; precision highp sampler2DShadow;
@@ -1601,6 +1606,7 @@ ${single ? '' : '#ifdef LITE'}
   if(uTone>0.){ if(uAlpha<1.){ vec3 b=vec3(.18,.21,.24); c=max(tone(mix(b,c,alpha))-tone(b)*(1.-alpha),0.)/max(alpha,1e-3); } else c=tone(c); }
 ${single ? '' : '#endif'}
   o=vec4(c*alpha,alpha); oK=vec4(clamp(dot(dim,vec3(.3,.6,.1))/max(dot(c,vec3(.3,.6,.1)),1e-4),0.,1.)*alpha,0,0,alpha);
+  ${single === 'mask' ? 'o=oK;' : ''}
 }`;
 
 /* Single-output path for devices that fail to compile or composite the layered picture.
@@ -1870,7 +1876,7 @@ class Cadence {
 }
 
 class GraphicsError extends Error {
-  constructor(message, effect) { super(message); this.effect = effect; }
+  constructor(message, effect, status) { super(message); this.effect = effect; this.status = status; }
 }
 const shaderEffect = {
   ao: 'ao', z: 'ao', blur: 'ao', flat: 'shadow', bloom: 'bloom', cast: 'soft', even: 'soft',
@@ -1878,33 +1884,93 @@ const shaderEffect = {
   compact: 'post', directRing: 'motion', litRing: 'ringLight', direct: 'basic', show: 'still', span: 'span'
 };
 
-/* Query actual attachments, including mixed targets. The format extension alone
-   cannot tell whether colour + depth + the light mask work together. */
+function framebufferError(gl) {
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (status === gl.FRAMEBUFFER_COMPLETE) return '';
+  return ['UNSUPPORTED', 'INCOMPLETE_ATTACHMENT', 'INCOMPLETE_MISSING_ATTACHMENT', 'INCOMPLETE_DIMENSIONS', 'INCOMPLETE_MULTISAMPLE']
+    .find(k => status === gl['FRAMEBUFFER_' + k]) || '0x' + status.toString(16);
+}
+
+/* Probes and actual render targets must use the same attachments and outputs. */
+function multisample(gl, colours, w, h, n) {
+  const f = gl.createFramebuffer(), b = [];
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  function attach(format, slot) {
+    const r = gl.createRenderbuffer(); b.push(r); gl.bindRenderbuffer(gl.RENDERBUFFER, r);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl[format], w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, slot, gl.RENDERBUFFER, r);
+  }
+  colours.forEach((format, i) => attach(format, gl.COLOR_ATTACHMENT0 + i));
+  attach('DEPTH_COMPONENT24', gl.DEPTH_ATTACHMENT);
+  gl.drawBuffers(colours.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+  return { f, b, n, error: framebufferError(gl) };
+}
+function freeSamples(gl, m) {
+  if (m.f) gl.deleteFramebuffer(m.f);
+  for (const r of m.b) gl.deleteRenderbuffer(r);
+}
+
+/* WebGL lists sample counts per renderbuffer format, not valid combinations.
+   Check the actual texture and multisample layouts once per context, offscreen. */
 function capabilities(gl) {
-  function accepts(colours, depth = false) {
+  const buffers = gl.getParameter(gl.MAX_DRAW_BUFFERS), attachments = gl.getParameter(gl.MAX_COLOR_ATTACHMENTS);
+  const units = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), mrt = Math.min(buffers, attachments) >= 2;
+  const full = !!gl.getExtension('EXT_color_buffer_float'), half = full || !!gl.getExtension('EXT_color_buffer_half_float');
+  const probes = [], counts = new Map(), formats = {};
+  function check(colours, depth) {
     const f = gl.createFramebuffer(), textures = [];
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-    const attach = (format, slot) => {
+    function attach(format, slot) {
       const t = gl.createTexture(); textures.push(t); gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, format, 4, 4);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl[format], 4, 4);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, slot, gl.TEXTURE_2D, t, 0);
-    };
-    colours.forEach((format, i) => attach(format, gl.COLOR_ATTACHMENT0 + i));
-    if (depth) attach(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT);
-    gl.drawBuffers(colours.length ? colours.map((_, i) => gl.COLOR_ATTACHMENT0 + i) : [gl.NONE]);
-    if (!colours.length) gl.readBuffer(gl.NONE);
-    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-    gl.deleteFramebuffer(f); for (const t of textures) gl.deleteTexture(t);
-    return ok;
+    }
+    try {
+      colours.forEach((format, i) => attach(format, gl.COLOR_ATTACHMENT0 + i));
+      if (depth) attach('DEPTH_COMPONENT24', gl.DEPTH_ATTACHMENT);
+      gl.drawBuffers(colours.length ? colours.map((_, i) => gl.COLOR_ATTACHMENT0 + i) : [gl.NONE]);
+      if (!colours.length) gl.readBuffer(gl.NONE);
+      return framebufferError(gl);
+    } finally {
+      gl.deleteFramebuffer(f);
+      for (const t of textures) gl.deleteTexture(t);
+    }
   }
-  const full = !!gl.getExtension('EXT_color_buffer_float');
-  const hdr = (full || !!gl.getExtension('EXT_color_buffer_half_float')) && accepts([gl.RGBA16F], true);
-  const post = hdr || accepts([gl.RGBA8], true), depth = accepts([], true);
-  const layers = post && depth && gl.getParameter(gl.MAX_DRAW_BUFFERS) >= 2 &&
-    gl.getParameter(gl.MAX_COLOR_ATTACHMENTS) >= 2 && gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) >= 16 &&
-    accepts([hdr ? gl.RGBA16F : gl.RGBA8, gl.R8], true);
-  return { hdr, post, depth, layers, rg: hdr && accepts([gl.RG16F]),
-    packed: full && accepts([gl.R11F_G11F_B10F]), float: full && accepts([gl.RGBA32F]) };
+  function samples(format) {
+    if (!counts.has(format)) counts.set(format, Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, gl[format], gl.SAMPLES) || []));
+    return counts.get(format);
+  }
+  function probe(colours, depth = false) {
+    const p = { colours, name: [...colours, ...(depth ? ['D24'] : [])].join(' + '), error: check(colours, depth), samples: [], failed: [] };
+    probes.push(p);
+    if (!p.error && depth && colours.length) {
+      const common = samples('DEPTH_COMPONENT24').filter(n => n > 1 && n <= FINEST.samples && colours.every(k => samples(k).includes(n)));
+      for (const n of common.sort((a, b) => b - a)) {
+        const m = multisample(gl, colours, 4, 4, n);
+        if (m.error) p.failed.push(n + '× ' + m.error); else p.samples.push(n);
+        freeSamples(gl, m);
+      }
+    }
+    return p;
+  }
+  const depth = !probe([], true).error;
+  for (const colour of half ? ['RGBA16F', 'RGBA8'] : ['RGBA8']) {
+    const base = probe([colour], true);
+    if (base.error) continue;
+    const routes = [], masks = ['R8', ...(full ? ['R16F'] : []), 'RGBA8', ...(half ? ['RGBA16F'] : [])];
+    if (mrt) for (const mask of masks) {
+      const p = probe([colour, mask], true);
+      if (!p.error) routes.push({ ...p, mask });
+    }
+    /* Preserve HDR first, then MSAA. Prefer a single pass and the smallest
+       mask on a tie. A separate pass reuses the colour buffer and its depth. */
+    routes.push({ ...base, mask: colour, separate: true });
+    routes.sort((a, b) => (b.samples[0] || 0) - (a.samples[0] || 0));
+    formats[colour] = { base, routes };
+  }
+  const hdr = !!formats.RGBA16F, post = hdr || !!formats.RGBA8;
+  return { buffers, attachments, units, mrt, half, probes, formats, hdr, post, depth, layers: post && depth && units >= 16,
+    rg: hdr && !probe(['RG16F']).error, packed: full && !probe(['R11F_G11F_B10F']).error, float: full && !probe(['RGBA32F']).error };
 }
 
 class Renderer {
@@ -1917,12 +1983,7 @@ class Renderer {
       if (!ok) this.faults.set(effect, 'unsupported');
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.cadence = new Cadence();
-    const counts = f => Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, f, gl.SAMPLES) || []);
-    /* All attachments must use the same sample count. Some devices support fewer for depth or the R8 light mask. */
-    const depth = counts(gl.DEPTH_COMPONENT24), mask = counts(gl.R8); this.supported = {};
-    for (const f of [gl.RGBA8, ...(this.hdr ? [gl.RGBA16F] : [])]) {
-      const both = counts(f).filter(n => n > 1 && depth.includes(n)).sort((a, b) => b - a); this.supported[f] = [both, both.filter(n => mask.includes(n))];
-    }
+    this.rejected = new Map();
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     if (this.aniso) this.anisotropy = Math.min(8, gl.getParameter(this.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
     this.scale = 1; this.level = level; this.flow = flow; this.w = this.h = 0; this.fbo = {}; this.tex = {}; this.size = {}; this.top = {}; this.casts = {}; this.ms = {}; this.time = 0; this.rooms = new Map(); this.reads = {};
@@ -1930,10 +1991,16 @@ class Renderer {
     this.limit = Math.min(this.big, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
     /* a program is compiled when it is needed for the first time: a slow device never waits for the ones it does not use */
     this.P = {}; this.early = {}; this.frames = 0; this.newest = -9;
+    const single = this.single = !Object.values(caps.formats).some(f => f.routes.some(p => !p.separate));
     const src = this.src = {
       direct: () => [VS_MAIN, FS_DIRECT(false)], directRing: () => [VS_MAIN, FS_DIRECT(true)], litRing: () => [VS_RING('ring'), FS_RING('ring', true)],
       compact: () => [VS_FULL, FS_COMPACT], polished: () => [VS_MAIN, FS_MAIN(false, undefined, false, 'polished')], unshadowed: () => [VS_MAIN, FS_MAIN(false, undefined, false, 'unshadowed')],
-      main: () => [VS_MAIN, FS_MAIN(false)], lite: () => [VS_MAIN, FS_MAIN(true)], past: () => [VS_MAIN, FS_MAIN(true, undefined, true)], ...Object.fromEntries(['ring', 'bare', 'mixed', 'skin'].map(k => [k, () => [VS_RING(k), FS_RING(k)]])), bake: () => [VS_FULL, FS_BAKE], flat: () => [VS_FLAT, FS_FLAT], far: () => [VS_FULL, FS_FAR], span: () => [VS_FULL, FS_SPAN], lit: () => [VS_MAIN, FS_LIT], cube: () => [VS_FULL, FS_CUBE], z: () => [VS_FULL, FS_Z], ao: () => [VS_FULL, FS_AO], blur: () => [VS_FULL, FS_BLUR(false)], even: () => [VS_FULL, FS_BLUR(true)], cast: () => [VS_FULL, FS_CAST], bloom: () => [VS_FULL, FS_BLOOM], out: () => [VS_FULL, FS_OUT], last: () => [VS_FULL, FS_LAST], show: () => [VS_FULL, FS_SHOW], trail: () => [VS_TRAIL, FS_TRAIL], near: () => [VS_TRAIL, FS_NONE], hold: () => [VS_FULL, FS_HOLD], hide: () => [VS_MAIN, FS_HIDE], lay: () => [VS_LAY, FS_LAY] };
+      main: () => [VS_MAIN, FS_MAIN(false, undefined, false, single)], lite: () => [VS_MAIN, FS_MAIN(true, undefined, false, single)],
+      past: () => [VS_MAIN, FS_MAIN(true, undefined, true, single)], lightMask: () => [VS_MAIN, FS_MAIN(false, undefined, false, 'mask')],
+      ...Object.fromEntries(['ring', 'bare', 'mixed', 'skin'].flatMap(k => [
+        [k, () => [VS_RING(k), FS_RING(k, single)]], [k + 'Mask', () => [VS_RING(k), FS_RING(k, 'mask')]]
+      ])),
+      bake: () => [VS_FULL, FS_BAKE], flat: () => [VS_FLAT, FS_FLAT], far: () => [VS_FULL, FS_FAR], span: () => [VS_FULL, FS_SPAN], lit: () => [VS_MAIN, FS_LIT], cube: () => [VS_FULL, FS_CUBE], z: () => [VS_FULL, FS_Z], ao: () => [VS_FULL, FS_AO], blur: () => [VS_FULL, FS_BLUR(false)], even: () => [VS_FULL, FS_BLUR(true)], cast: () => [VS_FULL, FS_CAST], bloom: () => [VS_FULL, FS_BLOOM], out: () => [VS_FULL, FS_OUT], last: () => [VS_FULL, FS_LAST], show: () => [VS_FULL, FS_SHOW], trail: () => [VS_TRAIL, FS_TRAIL], near: () => [VS_TRAIL, FS_NONE], hold: () => [VS_FULL, FS_HOLD], hide: () => [VS_MAIN, FS_HIDE], lay: () => [VS_LAY, FS_LAY] };
     for (const k in src) Object.defineProperty(this.P, k, { configurable: true, get: () => { this.newest = this.frames; let p; try { p = this.prog(...src[k](), this.early[k]); } catch (e) { if (e instanceof GraphicsError) e.effect = shaderEffect[k] || 'layers'; throw e; } Object.defineProperty(this.P, k, { value: p }); return p; } });
     this.own = new Map(); this.aside = gl.getExtension('KHR_parallel_shader_compile'); this.making = null; this.made = 0; this.pass = { n: 0 };
     this.q = new Float32Array(20); this.empty = gl.createVertexArray(); this.white = this.texture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.pickInit();
@@ -1982,39 +2049,59 @@ class Renderer {
   free(m) { const gl = this.gl; gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); }
   /* Check only at allocation, never synchronise the driver in the frame loop. */
   complete(effect) {
-    const gl = this.gl;
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
-      throw new GraphicsError('Incomplete framebuffer', effect);
+    const status = framebufferError(this.gl);
+    if (status) throw new GraphicsError('Incomplete framebuffer', effect, status);
   }
   /* ---- pictures to draw into ---- */
-  /* a picture `name` with colour (float: high dynamic range), depth and optionally the share of light left in a shadow */
+  layerFormat(hdr = this.hdr) {
+    return this.caps.formats[hdr ? 'RGBA16F' : 'RGBA8']?.routes.find(p => !this.rejected.has(p.name));
+  }
+  /* A picture with colour, depth and optionally the share of light left in a shadow. */
   surface(name, w, h, { hdr = true, key = false, depth = true } = {}) {
-    const gl = this.gl, f = hdr && this.hdr, id = [w, h, f, key, depth].join(); if (this.size[name] === id) return;
-    if (key) this.target(name + 'Key', w, h, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR); if (depth) this.target(name + 'Z', w, h, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST, { depth: true });
-    this.target(name, w, h, f ? gl.RGBA16F : gl.RGBA8, gl.RGBA, f ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, gl.LINEAR); if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.tex[name + 'Z'], 0); if (key) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.tex[name + 'Key'], 0);
-    this.complete(key ? 'layers' : f ? 'hdr' : name === 'A' ? 'still' : 'post');
+    const gl = this.gl, f = hdr && this.hdr, route = key && this.layerFormat(f);
+    if (key && !route) throw new GraphicsError('Incomplete framebuffer', 'layers', 'UNSUPPORTED');
+    const id = [w, h, f, route?.name, depth].join(); if (this.size[name] === id) return;
+    if (depth) this.target(name + 'Z', w, h, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST, { depth: true });
+    const attachDepth = () => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.tex[name + 'Z'], 0);
+    if (route) {
+      const k = route.mask;
+      this.target(name + 'Key', w, h, gl[k], k.startsWith('RGBA') ? gl.RGBA : gl.RED, k.endsWith('16F') ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, gl.LINEAR);
+      if (route.separate) attachDepth();
+      this.complete('mask');
+    }
+    this.target(name, w, h, f ? gl.RGBA16F : gl.RGBA8, gl.RGBA, f ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, gl.LINEAR);
+    if (depth) attachDepth();
+    if (route && !route.separate) {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.tex[name + 'Key'], 0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      this.complete('mask');
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0]); /* the MSAA resolve writes one target at a time */
+    } else this.complete(f ? 'hdr' : name === 'A' ? 'still' : 'post');
     this.size[name] = id;
     gl.clearColor(0, 0, 0, 0); gl.disable(gl.SCISSOR_TEST); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   }
   /* buffers with several samples per point, null when there is nothing to smooth with */
   samples(name, w, h, n, { hdr = true, key = false } = {}) {
     if (this.faults?.has('msaa')) return null;
-    /* Avoid four copies of every attachment on dense displays until the
-       controller reaches full quality, or the user explicitly selects Detail. */
     const best = this.auto && (this.direct || name === 'W' ? this.level : this.flow) === 0;
     const mobile = this.touch && !this.detail && !best && window.devicePixelRatio >= 1.75;
-    const gl = this.gl, int = hdr && this.hdr ? gl.RGBA16F : gl.RGBA8, m = this.ms[name], id = [w, h, n, int, key, mobile].join();
+    const gl = this.gl, colour = hdr && this.hdr ? 'RGBA16F' : 'RGBA8';
+    const route = key ? this.layerFormat(hdr && this.hdr) : this.caps.formats[colour]?.base;
+    if (!route) return null;
+    const m = this.ms[name], id = [w, h, n, route.name, mobile].join();
     if (m && m.id === id) return m.f ? m : null;
-    if (m) { gl.deleteFramebuffer(m.f); for (const b of m.b) gl.deleteRenderbuffer(b); }
-    const counts = this.supported[int][+key], options = mobile ? counts.filter(k => k <= 2) : counts;
-    n = n < 2 ? 0 : options.find(k => k <= n) || options[options.length - 1] || 0; if (n < 2) { this.ms[name] = { id, f: null, b: [] }; return null; }
-    const f = gl.createFramebuffer(), b = []; gl.bindFramebuffer(gl.FRAMEBUFFER, f); for (const [at, fmt] of [[gl.COLOR_ATTACHMENT0, int], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24], ...(key ? [[gl.COLOR_ATTACHMENT1, gl.R8]] : [])]) { const r = gl.createRenderbuffer(); b.push(r); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, fmt, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r); }
-    /* The per-format lists do not guarantee that the combination works. */
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-      gl.deleteFramebuffer(f); for (const r of b) gl.deleteRenderbuffer(r);
-      this.ms[name] = { id, f: null, b: [], rejected: true }; return null;
+    if (m) freeSamples(gl, m);
+    const options = mobile ? route.samples.filter(k => k <= 2) : route.samples;
+    const counts = n < 2 ? [] : options.filter(k => k <= n);
+    if (n >= 2 && !counts.length && options.length) counts.push(options[options.length - 1]);
+    let rejected;
+    for (const count of counts) {
+      const result = multisample(gl, route.colours, w, h, count);
+      if (!result.error) return this.ms[name] = { ...result, id, rejected };
+      rejected = count + '× ' + result.error;
+      freeSamples(gl, result);
     }
-    return this.ms[name] = { id, f, b, n };
+    this.ms[name] = { id, f: null, b: [], rejected }; return null;
   }
   /* small pictures for ambient occlusion and glow */
   postInit(s, w, h, ao = !this.faults.has('ao'), bloom = !this.faults.has('bloom')) {
@@ -2187,12 +2274,12 @@ class Renderer {
   tuned(kind, fin) {
     const gl = this.gl, all = this.P[kind], now = performance.now(), m = this.making, id = kind + fin, t = this.own.get(id); if (t && t.u) return t; if (!this.aside || gl.isContextLost()) return all;
     if (m && gl.getProgramParameter(m.p, this.aside.COMPLETION_STATUS_KHR)) { this.making = null; this.made = now; try { Object.assign(m, this.prog('', '', m.p)); } catch (e) { m.bad = true; } }
-    if (!t && !this.making && !this.held && this.spent > 6 && now - this.made > 250) this.own.set(id, this.making = { p: this.link(VS_MAIN, FS_MAIN(kind !== 'main', fin, kind === 'past')) }); if (performance.now() - now > 30) this.held = true; /* this browser waits for it after all, so this was the last one */ return all;
+    if (!t && !this.making && !this.held && this.spent > 6 && now - this.made > 250) this.own.set(id, this.making = { p: this.link(VS_MAIN, FS_MAIN(kind !== 'main', fin, kind === 'past', this.single)) }); if (performance.now() - now > 30) this.held = true; /* this browser waits for it after all, so this was the last one */ return all;
   }
   /* takes the program p for the parts that follow; what is the same for all parts is told to it once */
   use(p) { if (this.now === p) return; this.now = p; this.gl.useProgram(p.p); this.u = p.u; if (p.pass !== this.pass.n) { p.pass = this.pass.n; this.tell(this.pass.v, this.pass.o); } }
   /* Gets ready for shading parts. map, map2: shadow maps, tone: finished colours instead of the high dynamic range */
-  shade(v, o) { this.pass = { v, o, n: this.pass.n + 1 }; this.last = this.now = null; this.use(this.P[o.fine ? 'main' : 'lite']); }
+  shade(v, o) { this.pass = { v, o, n: this.pass.n + 1 }; this.last = this.now = null; this.use(this.P[o.maskOnly ? 'lightMask' : o.fine ? 'main' : 'lite']); }
   tell(v, o) {
     const gl = this.gl, u = this.u, n = this.size[o.map] || 1; gl.uniformMatrix4fv(u.uVP, false, v.VP); gl.uniformMatrix4fv(u.uLVP, false, o.LVP || v.LVP); gl.uniform3fv(u.uEye, v.cam.eye); gl.uniform3fv(u.uLight, v.L); gl.uniformMatrix3fv(u.uER, false, v.ER);
     gl.uniform1f(u.uLod, this.envLod); gl.uniform1f(u.uEnc, this.hdr ? 0 : 1); gl.uniform1i(u.uEnv, 0); gl.uniform1i(u.uSh, 1); gl.uniform1i(u.uTex, 2); gl.uniform1i(u.uSh2, 3); if (u.uPast) { gl.uniform1i(u.uPast, 6); this.bind(6, o.past.tex); gl.uniform2i(u.uOff, ...o.past.at); } if (u.uShD) { gl.uniform1i(u.uShD, 12); gl.uniform1i(u.uSh2D, 13); this.bind(12, this.tex[o.map]); this.bind(13, this.tex[o.map2 || o.map]); gl.uniform1f(u.uSoft, o.soft || v.soft); gl.uniform2f(u.uTop, this.top[o.map], this.top[o.map2 || o.map]); } this.bind(0, this.env, gl.TEXTURE_CUBE_MAP); this.bind(1, this.tex[o.map]); this.bind(3, this.tex[o.map2 || o.map]); gl.uniform1f(u.uTwo, o.map2 ? 1 : 0); gl.uniform1f(u.uDepth, 0);
@@ -2213,7 +2300,12 @@ class Renderer {
   part(it, common, go, bare) {
     if (it.veil) this.blurred = true;
     const t = it.mat, V = it.veil, inside = V && !this.direct && this.inside(it), mixed = this.direct || inside || it.foes && go !== undefined, [r0, r1] = V && !mixed ? V.box : [0, 0], edge = r1 ? this.dark(it)[1] : 0; if (r1 && bare === undefined) { /* the greater part of it may do with the simple program. What is seen through the hollow comes first. */ if (edge < r1 && this.points(it) > (edge > r0 ? 2e5 : 0)) { if (edge > r0) this.part(it, common, go, false); bare = true; } }
-    if (!common) this.use(it.sway ? this.P[!V ? 'skin' : mixed ? 'mixed' : bare ? 'bare' : 'ring'] : this.tuned(this.pass.o.fine ? 'main' : this.pass.o.past ? 'past' : 'lite', t.fin || 0)); const gl = this.gl, u = this.u, q = this.q, a = V ? V.tex : t.tex || this.white; if (V) this.ringed(u, it, go); if (u.uZone) gl.uniform2f(u.uZone, bare ? edge * edge : 0, bare === false ? edge * edge : 1e30); if (it.sway && !this.direct) { gl.uniform2f(u.uSway, ...it.sway); if (u.uDark) gl.uniform4f(u.uDark, ...this.dark(it)[0]); } q.set(t.col, 0); q[3] = t.coat || 0; q[4] = t.metal; q[5] = t.rough; q[6] = it.alpha; q[7] = it.hot || 0; if (t.fp) q.set(t.fp, 8); else q.fill(0, 8, 12); if (it.tint) q.set(it.tint, 12); else q.fill(0, 12, 16); q[16] = t.fin || 0; q[17] = it.mask ? 1 : 0;
+    if (!common) {
+      const o = this.pass.o;
+      if (it.sway) this.use(this.P[(!V ? 'skin' : mixed ? 'mixed' : bare ? 'bare' : 'ring') + (o.maskOnly ? 'Mask' : '')]);
+      else this.use(o.maskOnly ? this.P.lightMask : this.tuned(o.fine ? 'main' : o.past ? 'past' : 'lite', t.fin || 0));
+    }
+    const gl = this.gl, u = this.u, q = this.q, a = V ? V.tex : t.tex || this.white; if (V) this.ringed(u, it, go); if (u.uZone) gl.uniform2f(u.uZone, bare ? edge * edge : 0, bare === false ? edge * edge : 1e30); if (it.sway && !this.direct) { gl.uniform2f(u.uSway, ...it.sway); if (u.uDark) gl.uniform4f(u.uDark, ...this.dark(it)[0]); } q.set(t.col, 0); q[3] = t.coat || 0; q[4] = t.metal; q[5] = t.rough; q[6] = it.alpha; q[7] = it.hot || 0; if (t.fp) q.set(t.fp, 8); else q.fill(0, 8, 12); if (it.tint) q.set(it.tint, 12); else q.fill(0, 12, 16); q[16] = t.fin || 0; q[17] = it.mask ? 1 : 0;
     gl.uniformMatrix4fv(u.uM, false, it.m); gl.uniform4fv(u.uQ, q); if (a !== this.last) this.bind(2, this.last = a); this.mesh(it); if (inside) this.within(it, u);
   }
   /* With the eye between its arms (or so near to a face that the picture begins behind it) nothing of such a wheel would be seen: there the wall is drawn where the way through the ring ends, and it begins as far from the eye as the picture does. */
@@ -2332,12 +2424,30 @@ class Renderer {
      `yield` tells how much was drawn since the last one. split: see-through parts go to a picture of their own. */
   *layers(items, v, w, h, o) {
     const gl = this.gl, l = this.sorted(items, v), F = this.fbo, X = this.samples(o.ms, ...(o.room || [w, h]), o.samples, o); let done = 0; this.surface(o.to, w, h, { ...o, key: o.key && !o.noKey }); const to = X ? X.f : F[o.to];
+    const key = o.key && !o.noKey, separate = key && this.layerFormat().separate;
     o.size = [w, h]; const maps = { ...o, key: false }, trails = []; if (o.blur) for (const [from, to] of [['solid', 'decal'], ['thin', 'mist']]) { const quick = this.racing(l[from], v, h), gone = new Set(quick.flatMap(q => q.list)); if (!quick.length) continue; trails.push(...quick); l[from] = l[from].filter(i => !gone.has(i)); l[to] = this.inward(l[to].concat(quick), v); }
-    const start = () => { this.fresh(); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.drawBuffers(o.key && !o.noKey ? [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1] : [gl.COLOR_ATTACHMENT0]); gl.viewport(0, 0, w, h); this.shade(v, o); }, big = it => (it.at[2] - it.at[0]) * (it.at[3] - it.at[1]) * w * h + it.mesh.count / 3;
+    const start = () => { this.fresh(); gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.drawBuffers(key && !separate ? [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1] : [gl.COLOR_ATTACHMENT0]); gl.viewport(0, 0, w, h); this.shade(v, o); }, big = it => (it.at[2] - it.at[0]) * (it.at[3] - it.at[1]) * w * h + it.mesh.count / 3;
     start(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); for (const it of l.solid) { if (done > this.quota) { yield done; done = 0; start(); } this.part(it); done += big(it); } maps.deep = l.thin.length + l.mist.length > 0; const many = l.decal.concat(l.mist), sheets = many.filter(i => i.copies), rings = X && many.some(i => i.veil), known = sheets.length || trails.length || rings, rest = [this.tex[o.to + 'Z']]; maps.deeps = rings ? rest : []; const solids = l.solid.map(i => this.around(i)), sheet = l.decal.filter(i => !i.veil).map(i => this.around(i)) /* in the depth that see-through parts are compared with */; maps.solids = solids;
     if (known) { /* what is seen in many places at once: only now it is known what hides it */ if (X) this.take(X.f, F[o.to], w, h, gl.DEPTH_BUFFER_BIT); if (o.darken && l.decal.some(i => i.copies || i.list)) maps.dusk = o.darken(); trails.forEach((it, i) => this.trail(it, 'E' + i, v, w, h, maps, rest)); for (const it of sheets) { const t = it.sheet = this.leaf(it.key.name + 'w', it, w, h); t.add = Math.min(it.copies, clamp(Math.round(2e6 / (t.w * t.h)), 6, 24), Math.ceil(100 / it.pieces)); this.sum(t, it, v, { ...o, fine: false, taps: 2 }, rest, true); } start(); }
     this.decals(l.decal, v, maps);
-    if (X) { if (maps.deep || !known) this.take(X.f, F[o.to], w, h, gl.DEPTH_BUFFER_BIT); /* otherwise it is still the same */ if (o.split) { this.take(X.f, F[o.to], w, h, gl.COLOR_BUFFER_BIT); if (o.key && !o.noKey) { this.keyCopy(o.to); this.take(X.f, F.key, w, h, gl.COLOR_BUFFER_BIT, true); } } } o.veil = false;
+    if (X) { if (maps.deep || !known) this.take(X.f, F[o.to], w, h, gl.DEPTH_BUFFER_BIT); /* otherwise it is still the same */ if (o.split) { this.take(X.f, F[o.to], w, h, gl.COLOR_BUFFER_BIT); if (key && !separate) this.take(X.f, F[o.to + 'Key'], w, h, gl.COLOR_BUFFER_BIT, true); } } o.veil = false;
+    if (separate) {
+      /* Only the cached, stationary parts need this pass. Reuse the depth
+         and (after resolving the colour) the same multisample storage. */
+      const dest = F[o.to + 'Key'], mask = { ...o, maskOnly: true };
+      const begin = () => {
+        this.fresh(); gl.bindFramebuffer(gl.FRAMEBUFFER, X ? X.f : dest); gl.viewport(0, 0, w, h);
+        gl.depthFunc(gl.LEQUAL); gl.depthMask(false); this.shade(v, mask);
+      };
+      yield done; done = 0; begin(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      for (const it of l.solid) {
+        if (done > this.quota) { yield done; done = 0; begin(); }
+        this.part(it); done += big(it);
+      }
+      this.decals(l.decal, v, { ...maps, maskOnly: true, deep: false });
+      gl.depthMask(true); gl.depthFunc(gl.LESS);
+      if (X) this.take(X.f, dest, w, h, gl.COLOR_BUFFER_BIT);
+    }
     if (l.thin.length || l.mist.length) {
       const pale = { ...o, solids: solids.concat(sheet), deeps: X || o.split ? rest : [] }; if (!o.split && l.thin.concat(l.mist).every(i => i.alpha < .2)) pale.taps = 1; /* on such faint surfaces shadows need no smooth edges */
       if (o.split) { this.surface('G', w, h); o.veil = true; if (!X) { this.take(F[o.to], F.G, w, h, gl.DEPTH_BUFFER_BIT); } }
@@ -2345,7 +2455,6 @@ class Renderer {
       done = l.thin.reduce((a, i) => a + 2 * big(i), 0); }
     if (X && !o.split) this.take(X.f, F[o.to], w, h, gl.COLOR_BUFFER_BIT); if (X) { gl.bindFramebuffer(gl.FRAMEBUFFER, X.f); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); } yield done;
   }
-  keyCopy(name) { const gl = this.gl, t = this.tex[name + 'Key']; if (this.keyOf === t) return; this.keyOf = t; if (!this.fbo.key) this.fbo.key = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo.key); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); }
   whole(items, cam, look) {
     const l = LEVELS[this.level], [w, h] = this.room(l.scale), [W, H] = this.room(FLOWS[this.flow].out), share = l.fine && l.samples === FINEST.samples && w <= W && h <= H /* the buffers of the other pictures will do */, busy = share && !!this.job /* they hold the unfinished picture of the parts at rest: for these few frames without smooth edges */, v = this.look(cam, w / h), s = this.shadeW ||= {}; if (this.size.shW !== l.shadow || !s.age || s.age >= l.every || s.of !== cam.unit) { this.shadow('shW', l.shadow, items.flatMap(i => i.stand || [i]), v); Object.assign(s, { age: 0, of: cam.unit, LVP: v.LVP, bias: v.bias(l.shadow), soft: v.soft }); } s.age++;
     /* A smear takes a slow graphics card up to half of a picture more, so while the view turns only a quick one makes it. The same goes for the sheets of see-through groups, of them the middle place is enough. */
@@ -2645,10 +2754,7 @@ class Renderer {
     const gl = this.gl;
     for (const [k, t] of Object.entries(this.tex)) if (k !== 'pick') gl.deleteTexture(t);
     for (const [k, f] of Object.entries(this.fbo)) if (k !== 'pick') gl.deleteFramebuffer(f);
-    for (const m of Object.values(this.ms)) {
-      if (m.f) gl.deleteFramebuffer(m.f);
-      for (const b of m.b) gl.deleteRenderbuffer(b);
-    }
+    for (const m of Object.values(this.ms)) freeSamples(gl, m);
     for (const q of Object.values(this.reads)) {
       if (q.sync) gl.deleteSync(q.sync);
       gl.deleteBuffer(q.b);
@@ -2657,7 +2763,7 @@ class Renderer {
     if (this.spanSync) gl.deleteSync(this.spanSync);
     if (this.spanB) gl.deleteBuffer(this.spanB);
     this.spanSync = this.spanB = null;
-    this.query = this.gpu = null; this.reads = {}; this.size = {}; this.ms = {}; this.casts = {};
+    this.query = this.gpu = this.queue = this.since = null; this.reads = {}; this.size = {}; this.ms = {}; this.casts = {};
     this.tex = { pick: this.tex.pick }; this.fbo = { pick: this.fbo.pick };
     this.still = this.fine = this.job = this.shadeW = this.effects = null; this.refined = false;
     this.checked.clear(); this.trial = null; this.noBlur = this.faults.has('motion');
@@ -2774,11 +2880,30 @@ class Renderer {
   warm(...names) { for (const n of names) if (!this.faults.has(shaderEffect[n])) this.P[n]; }
   /* programs that will be needed later: they are made on the side, so that nothing has to wait for them then */
   ahead(...names) { for (const n of names) if (Object.getOwnPropertyDescriptor(this.P, n).get) this.early[n] ||= this.link(...this.src[n]()); }
-  /* How long the graphics card works on a picture. The time between two pictures alone would not tell: a covered window or a display that saves
-     power gets few pictures however simple they are. */
+  /* Reuse the controller's fence when timer queries are unavailable. A fence
+     measures how long the queue takes to drain, including any earlier work.
+     Bracket the signal between polls without forcing a flush or readback. */
   clock(t) {
-    if (this.since !== null) { this.sent++; return; } const gl = this.gl, s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return; /* rAF submits the frame, no forced flush */ this.since = t; this.sent = 1; let last = performance.now();
-    const look = () => { if (this.since !== t) return; if (gl.isContextLost()) { this.since = null; return; } const now = performance.now(); if (gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(s); this.spent = (now - last > 9 ? (last + now) / 2 /* a slow processor had no time to look sooner */ : now) - t; this.since = null; } else { last = now; setTimeout(look, 3); } }; setTimeout(look, 3);
+    if (this.since !== null) { this.sent++; return; }
+    const gl = this.gl, s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!s) return;
+    this.since = t; this.sent = 1;
+    const submitted = performance.now(), sample = !this.busy && this.frames - this.newest >= 3;
+    let last = submitted;
+    const look = () => {
+      if (this.since !== t) { gl.deleteSync(s); return; }
+      if (gl.isContextLost()) { this.since = null; return; }
+      const now = performance.now();
+      if (gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED) { last = now; setTimeout(look, 3); return; }
+      gl.deleteSync(s);
+      const mid = (last + now) / 2;
+      this.spent = (now - last > 9 ? mid : now) - t;
+      this.since = null;
+      if (sample && now - last < 50) {
+        const delay = mid - submitted;
+        this.queue = this.queue == null ? delay : .8 * this.queue + .2 * delay;
+      }
+    };
+    setTimeout(look, 3);
   }
   /* True while a slow graphics card still has enough to do. Pictures ordered in advance would only pile up and hold up everything, on very slow
      devices for many seconds. (After 20 s without an answer it is not waited for any more.) */
@@ -4830,8 +4955,15 @@ function applyQuality() {
 }
 
 let noticeTimer;
-function recoverGraphics(effect = 'layers', reason) {
+function recoverGraphics(effect = 'layers', reason, status) {
   const r = app.R;
+  if (effect === 'mask') {
+    /* A small probe may fit when the actual display-sized target does not. */
+    const route = r.layerFormat();
+    if (route) r.rejected.set(route.name, status);
+    if (r.layerFormat()) { r.resetTargets(); poke(); return true; }
+    effect = 'layers';
+  }
   if (effect === 'basic' || r.faults.has(effect)) return false;
   /* The single-output material shader is a different program. Give it a
      chance even when the multi-output program failed to link. */
@@ -4845,6 +4977,7 @@ function useDirect(on, automatic = false, basic = false) {
   const r = app.R;
   r.resetTargets();
   if (!automatic && !on) {
+    r.rejected.clear();
     for (const [effect, why] of r.faults) if (why !== 'unsupported') r.faults.delete(effect);
     if (r.hdr !== r.caps.hdr) { if (r.env) r.gl.deleteTexture(r.env); r.env = null; r.hdr = r.caps.hdr; }
     r.noBlur = false;
@@ -4885,6 +5018,33 @@ function targetRate() {
   if (display.quality === 'auto' && (R.state === 'whole' ? pace : flow).level) return 60;
   return R.cadence.target;
 }
+function paintCapabilities(r, active) {
+  const box = $('gpuCaps'), c = r.caps;
+  if (!box.open) return;
+  const key = [lang, active?.name, r.rejected.size].join();
+  if (box.renderer === r && box.selection === key) return;
+  box.renderer = r; box.selection = key;
+  const gl = r.gl, dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  $('gpuName').textContent = gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  const rows = [], row = (label, value, chosen) => {
+    const props = chosen ? { class: 'chosen' } : {};
+    rows.push(h('dt', props, tx(label)), h('dd', props, value));
+  };
+  row(['Výstupy / buffery', 'Outputs / attachments'], c.buffers + ' / ' + c.attachments);
+  row(['Texturové jednotky', 'Texture units'], c.units);
+  row(['Max. rozměr', 'Max dimension'], r.limit + ' px');
+  row(['Časovač GPU', 'GPU timer'], r.timer ? tx(['ano', 'yes']) : tx(['ne', 'no']));
+  for (const p of c.probes) {
+    const failed = r.rejected.get(p.name);
+    const ok = ['OK', ...p.samples.map(n => n + '×'), ...p.failed].join(' · ');
+    row(p.name, failed ? tx(['Ve scéně ', 'In scene ']) + failed : p.error || ok, active?.name === p.name);
+  }
+  $('gpuFormats').replaceChildren(...rows);
+  $('gpuHint').textContent = tx([
+    'Ověřené kombinace pro tuto aplikaci při 4 × 4 px. D24 je 24bitová hloubka. Čísla s × označují ověřené MSAA. Skutečná velikost se kontroluje při použití. Odezva fronty zahrnuje i čekání na předchozí snímky.',
+    'App layouts tested at 4 × 4 px. D24 means 24-bit depth. Values with × show verified MSAA. Full sizes are checked on use. Queue delay includes waiting for earlier frames.'
+  ]);
+}
 function paintDiagnostics() {
   const r = app.R, fx = r.effects || {}, { width: w, height: hgt, clientWidth: css } = app.canvas;
   const labels = {
@@ -4906,6 +5066,7 @@ function paintDiagnostics() {
   row(['Snímky / cíl', 'Frames / target'], (meter.fps ?? '–') + ' / ' + target + ' FPS');
   row(['Rytmus prohlížeče', 'Browser callbacks'], (visible.hz ?? '–') + ' / s');
   row(['Čas na GPU', 'GPU time'], elapsed ? ms(elapsed) : r.timer ? '–' : tx(['nedostupný', 'unavailable']));
+  row(['Odezva fronty (odhad)', 'Queue delay (est.)'], r.queue == null ? '–' : ms(r.queue));
   row(['Cílový čas snímku', 'Frame budget'], ms(1000 / target));
   row(['Výstup', 'Output'], size(1) + ' px');
   row(['Hustota / displej', 'Scale / display'], (w / Math.max(1, css)).toFixed(2) + '× / ' + dpr.toFixed(2) + '×');
@@ -4916,21 +5077,37 @@ function paintDiagnostics() {
   row(labels.shadow, fx.shadow ? maps.filter(Boolean).map(n => n + '²').join(' + ') : no);
   const post = fx.move && !fx.dynamic ? tx(['pevné díly', 'static parts']) : yes;
   row(labels.ao, fx.ao ? post : no); row(labels.bloom, fx.bloom ? post : no);
-  row('HDR / MSAA', (fx.hdr ? yes : no) + ' / ' + (fx.msaa ? fx.msaa + '×' : no));
+  const stillOnly = fx.move && !FLOWS[fx.level].samples;
+  const msaa = fx.msaa ? fx.msaa + '×' + (stillOnly ? tx([' jen pevné díly', ' static parts only']) : '') : no;
+  row('HDR / MSAA', (fx.hdr ? yes : no) + ' / ' + msaa);
   row(labels.motion, r.noBlur ? no : fx.motion ? tx(['aktivní', 'active']) : tx(['v pohotovosti', 'ready']));
+  const layered = !r.direct && !!fx.move, c = r.caps;
+  const active = layered ? r.layerFormat() : r.direct && !fx.post ? null : c.formats[fx.hdr ? 'RGBA16F' : 'RGBA8']?.base;
+  if (r.effects) row('Framebuffer', active?.name || tx(['výchozí', 'default']));
+  if (layered && active) row(['Maska stínů', 'Shadow mask'], active.separate ? tx(['zvlášť', 'separate pass']) : tx(['současně', 'same pass']));
   $('gpuDetails').replaceChildren(...rows);
+  paintCapabilities(r, active);
   const notes = [];
+  if (!c.half) notes.push(tx(['WebGL nenabízí zápis do RGBA16F.', 'WebGL does not expose renderable RGBA16F.']));
+  if (!c.post) notes.push(tx(['Chybí funkční barevný buffer s hloubkou D24.', 'No working colour buffer with D24 depth.']));
+  if (!c.depth) notes.push(tx(['Samostatná mapa hloubky D24 neprošla kontrolou.', 'The D24 depth-only framebuffer failed.']));
+  if (c.units < 16) notes.push(tx(['Vrstvy vyžadují 16 texturových jednotek. K dispozici je ', 'Layers require 16 texture units. Available units ']) + c.units + '.');
+  if (active?.separate) {
+    const combined = c.formats[active.mask].routes.some(p => !p.separate && !r.rejected.has(p.name));
+    if (!c.mrt) notes.push(tx(['WebGL nabízí pouze jeden barevný výstup.', 'WebGL offers only one colour output.']));
+    else if (!combined) notes.push(tx(['Pro současný zápis barvy a masky neprošla žádná kombinace.', 'No framebuffer passed the checks for simultaneous colour and mask output.']));
+    else notes.push(tx(['Samostatný průchod zachová vyšší vyhlazování.', 'A separate pass preserves higher MSAA.']));
+  }
   if (r.trial) notes.push(tx(['Probíhá kontrola efektů.', 'Checking effects.']));
   if (r.basic) notes.push(tx(['Základní 3D šetří výkon.', 'Basic 3D reduces GPU work.']));
   if (display.quality === 'smooth') notes.push(T('smoothHelp'));
   if (display.quality === 'auto' && fx.level) notes.push(tx(['Automatika upravila kvalitu podle výkonu a pohledu.', 'Automatic quality adapts to performance and view.']));
   if (!r.detail && dpr > 2) notes.push(tx(['Pro plnou hustotu zvolte Detail.', 'Choose Detail for native pixel density.']));
   if (Math.max(css, app.canvas.clientHeight) * dpr > r.limit) notes.push(tx(['Limit GPU', 'GPU limit']) + ' ' + r.limit + ' px.');
-  if (fx.post && !fx.msaa && !r.basic && !r.faults.has('msaa') && fx.level === 0) {
-    const m = r.ms[r.direct ? 'C' : fx.move ? 'X' : r.wholeBuffer];
-    notes.push(m?.rejected ? tx(['GPU odmítlo framebuffer s MSAA.', 'The GPU rejected the MSAA framebuffer.'])
-      : tx(['Pro tuto kombinaci formátů není MSAA dostupné.', 'MSAA is unavailable with these formats.']));
-  }
+  const m = r.ms[r.direct ? 'C' : layered ? 'X' : r.wholeBuffer];
+  if (fx.post && m?.rejected) notes.push(tx(['Odmítnuté MSAA', 'Rejected MSAA']) + ' ' + m.rejected + '.');
+  else if (fx.post && !fx.msaa && !r.basic && !r.faults.has('msaa') && fx.level === 0)
+    notes.push(tx(['Pro tuto kombinaci formátů není MSAA dostupné.', 'MSAA is unavailable with these formats.']));
   for (const [effect, why] of r.faults) notes.push(tx(labels[effect]) + ' (' + tx(labels[why]) + ').');
   $('gpuLimits').textContent = notes.join(' ') || tx(['Bez omezení kvality.', 'No quality limits.']);
 }
@@ -4967,7 +5144,10 @@ function showDisplay() {
   const qualityHelp = h('p', { class: 'note', 'aria-live': 'polite' }, T(display.quality + 'Help'));
   const close = () => { if (box.close) box.close(); else { box.removeAttribute('open'); $('bDisplay').focus(); } };
   const diagnostic = h('details', { id: 'diagnostics', ontoggle() { if (this.open) { resetMeter(); paintDiagnostics(); } } },
-    h('summary', {}, T('diagnostics')), h('dl', { id: 'gpuDetails' }), h('p', { id: 'gpuLimits' }));
+    h('summary', {}, T('diagnostics')), h('dl', { id: 'gpuDetails' }), h('p', { id: 'gpuLimits' }),
+    h('details', { id: 'gpuCaps', ontoggle() { if (this.open) paintDiagnostics(); } },
+      h('summary', {}, tx(['Možnosti GPU a framebuffery', 'GPU capabilities and framebuffers'])),
+      h('div', { id: 'gpuName' }), h('dl', { id: 'gpuFormats' }), h('p', { id: 'gpuHint' })));
   const stats = h('button', { id: 'bStats', class: 'sw', role: 'switch', 'aria-checked': display.stats, onclick: toggleStats },
     h('span', {}, T('stats')), h('i'));
   box.replaceChildren(
@@ -5594,7 +5774,7 @@ function boot() {
   });
   openModel(first, q.step, q.tab);
   document.addEventListener('visibilitychange', () => {
-    app.last = null; app.R.cadence.reset(); app.R.gpu = null; prev = 0; resetMeter();
+    app.last = null; app.R.cadence.reset(); app.R.gpu = app.R.queue = app.R.since = null; prev = 0; resetMeter();
     if (document.hidden) holdSlide();
     else { app.R.checked.clear(); poke(); }
     scheduleSlide();
@@ -5606,7 +5786,7 @@ function boot() {
     try { if (app.frame(t)) after.port2.postMessage(start); }
     catch (e) {
       if (app.R.gl.isContextLost()) return;
-      if (e instanceof GraphicsError && recoverGraphics(e.effect, e.message === 'Incomplete framebuffer' ? 'incomplete' : 'shader')) prev = 0;
+      if (e instanceof GraphicsError && recoverGraphics(e.effect, e.status ? 'incomplete' : 'shader', e.status)) prev = 0;
       else { app.lost = true; fail(e); }
     }
   }; requestAnimationFrame(loop);

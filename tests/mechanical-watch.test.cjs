@@ -1014,7 +1014,11 @@ test('the work of the graphics card is not overrated when the processor is too b
   const own = scope.performance, r = Object.create(X.Renderer.prototype); let now = 0, todo = null, ready = 0; r.gl = card({ isContextLost: () => false, fenceSync: () => ({}), SIGNALED: 1, getSyncParameter: () => now >= ready ? 1 : 0 });
   const seen = (done, ...looks) => { ready = done; r.since = null; r.spent = 0; now = 2; r.clock(0); for (now of looks) { const f = todo; todo = null; if (f) f(); } return r.spent; };
   scope.performance = { now: () => now }; scope.setTimeout = f => { todo = f; }; try {
-    assert.equal(seen(10, 5, 9, 12, 16), 12, 'it was ready at the third look'); assert.equal(todo, null); assert.equal(seen(10, 5, 9, 41, 45), 25, 'somewhere between the two looks'); assert.equal(seen(3, 40), 21, 'the picture was sent after 2 ms');
+    Object.assign(r, { frames: 10, newest: 0 });
+    assert.equal(seen(10, 5, 9, 12, 16), 12, 'it was ready at the third look'); assert.equal(todo, null);
+    assert.equal(r.queue, 8.5, 'midpoint of polls at 9 and 12 minus submission at 2');
+    assert.equal(r.gpuTime(), null, 'queue latency is not a GPU timer reading');
+    assert.equal(seen(10, 5, 9, 41, 45), 25, 'somewhere between the two looks'); assert.equal(seen(3, 40), 21, 'the picture was sent after 2 ms');
   } finally { scope.performance = own; delete scope.setTimeout; }
 });
 
@@ -1647,20 +1651,24 @@ test('short indices save room without using the primitive restart value or shift
 
 test('render sizes respect device limits and multisampling uses a common format', () => {
   const allocations = [], gl = card({
-    RGBA8: 8, RGBA16F: 16, R8: 1, DEPTH_COMPONENT24: 24,
+    RGBA8: 8, RGBA16F: 16, R8: 1, R16F: 17, DEPTH_COMPONENT24: 24,
     getInternalformatParameter: (_, format) => ({ 1: [2], 8: [4, 2], 16: [4], 24: [4, 2] })[format],
     MAX_VIEWPORT_DIMS: 11, MAX_RENDERBUFFER_SIZE: 12, getParameter: k => k === 11 ? [8192, 4096] : k === 12 ? 2048 : 8192,
     getExtension: k => k === 'EXT_color_buffer_float', createFramebuffer: () => ({}),
     checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE,
-    renderbufferStorageMultisample: (_, n) => allocations.push(n)
+    renderbufferStorageMultisample(_, n, format, w) { if (w !== 4) allocations.push([n, format]); }
   });
   const canvas = { getContext: () => gl, clientWidth: 3840, clientHeight: 2160 };
   class Display extends X.Renderer { envInit() {} }
   const r = new Display(canvas);
   assert.deepEqual([...r.room(1)], [2048, 1152]);
-  assert.equal(r.samples('test', 64, 64, 4, { key: true }), null, 'no common sample count for HDR and R8');
-  assert.ok(r.samples('test', 64, 64, 4, { key: true, hdr: false }));
-  assert.deepEqual(allocations, [2, 2, 2]);
+  assert.equal(r.layerFormat().mask, 'RGBA8', 'preserve HDR and 4x MSAA when R8 only supports 2x');
+  assert.equal(r.samples('test', 64, 64, 4, { key: true }).n, 4);
+  assert.deepEqual(allocations.splice(0), [[4, 16], [4, 8], [4, 24]]);
+  assert.equal(r.samples('test', 64, 64, 4, { key: true, hdr: false }).n, 4);
+  assert.deepEqual(allocations.splice(0), [[4, 8], [4, 8], [4, 24]]);
+  gl.checkFramebufferStatus = () => allocations.at(-1)[0] === 4 ? 0 : gl.FRAMEBUFFER_COMPLETE;
+  assert.equal(r.samples('retry', 64, 64, 4, { hdr: false }).n, 2, 'retry a lower supported sample count at full size');
   gl.checkFramebufferStatus = () => 0;
   assert.equal(r.samples('incomplete', 64, 64, 4), null, 'driver rejects a combination it advertises');
   gl.checkFramebufferStatus = () => gl.FRAMEBUFFER_COMPLETE;
@@ -1700,14 +1708,83 @@ test('capability checks reject incompatible attachments without drawing a test f
     drawArrays: () => assert.fail('visible probe'), readPixels: () => assert.fail('readback')
   });
   const a = X.capabilities(gl);
-  assert.ok(a.hdr && a.post && a.depth && !a.layers);
+  assert.ok(a.hdr && a.post && a.depth && a.layers);
+  assert.ok(a.formats.RGBA16F.routes[0].separate, 'use a second pass instead of losing layers');
+  assert.equal(a.probes.find(p => p.name === 'RGBA16F + R8 + D24').error, '0x0');
   mrt = true; half = false;
   const b = X.capabilities(gl);
   assert.ok(!b.hdr && b.layers && b.post, 'ordinary colour still supports the layered renderer');
+  assert.equal(b.formats.RGBA8.routes[0].mask, 'R8');
   depth = false;
   const c = X.capabilities(gl);
   assert.ok(!c.depth && !c.layers && c.post, 'losing the shadow map does not cost the colour pass');
   assert.equal(buffers.size + textures.size, 0);
+});
+
+test('framebuffer selection checks mixed MSAA, prefers compact masks and can reuse the colour buffer', () => {
+  const buffers = new Set(), parts = new Set(), calls = [];
+  let slots, count, units = 16, outputs = 2, fail = true;
+  const gl = card({
+    RGBA8: 8, RGBA16F: 16, R8: 1, R16F: 2, DEPTH_COMPONENT24: 24, MAX_TEXTURE_IMAGE_UNITS: 45,
+    FRAMEBUFFER_UNSUPPORTED: 99, FRAMEBUFFER_COMPLETE: 100,
+    getParameter: k => k === 45 ? units : outputs, getExtension: () => true,
+    getInternalformatParameter: () => [4, 2],
+    createFramebuffer() { slots = []; count = 0; const f = {}; buffers.add(f); return f; },
+    createTexture() { const t = {}; parts.add(t); return t; },
+    createRenderbuffer() { const b = {}; parts.add(b); return b; },
+    deleteTexture: t => parts.delete(t), deleteRenderbuffer: b => parts.delete(b), deleteFramebuffer: f => buffers.delete(f),
+    texStorage2D(_, levels, format) { slots.push(format); },
+    renderbufferStorageMultisample(_, n, format) { count = n; slots.push(format); },
+    checkFramebufferStatus() {
+      if (slots.length === 3) {
+        calls.push(slots.slice());
+        if (fail && slots[1] !== 16 && (slots[1] !== 1 || count === 4)) return gl.FRAMEBUFFER_UNSUPPORTED;
+      }
+      return gl.FRAMEBUFFER_COMPLETE;
+    }
+  });
+  const r = Object.assign(Object.create(X.Renderer.prototype), { hdr: true, caps: X.capabilities(gl), rejected: new Map() });
+  assert.equal(r.layerFormat().mask, 'RGBA16F', 'a same-format pair supports full quality');
+  const first = r.caps.probes.find(p => p.name === 'RGBA16F + R8 + D24');
+  assert.deepEqual([...first.samples], [2]);
+  assert.deepEqual([...first.failed], ['4× UNSUPPORTED']);
+  r.rejected.set(r.layerFormat().name, 'UNSUPPORTED');
+  assert.ok(r.layerFormat().separate, 'use a separate pass at 4x if the full-size pair fails');
+  r.rejected.clear(); fail = false; r.caps = X.capabilities(gl);
+  assert.equal(r.layerFormat().mask, 'R8', 'prefer less memory at equal quality');
+  outputs = 1; calls.length = 0; r.caps = X.capabilities(gl);
+  assert.ok(r.caps.layers && r.layerFormat().separate);
+  assert.equal(calls.length, 0, 'never probe an output beyond the hardware limit');
+  units = 8;
+  assert.ok(!X.capabilities(gl).layers, 'the compositor still needs enough samplers');
+  assert.equal(parts.size + buffers.size, 0, 'release all probes, including failed MSAA targets');
+});
+
+test('a separate mask pass preserves depth and resolves colour before reusing its MSAA storage', () => {
+  for (const msaa of [false, true]) {
+    const log = [], item = { mesh: { count: 3 }, at: [0, 0, 1, 1] };
+    let to, write = true;
+    const gl = card({
+      COLOR_ATTACHMENT0: 10, COLOR_BUFFER_BIT: 4, DEPTH_BUFFER_BIT: 8,
+      bindFramebuffer(_, f) { to = f; }, drawBuffers(slots) { assert.deepEqual([...slots], [10]); },
+      depthMask(on) { write = on; }, clear(bit) { if (to === 'mask' || log.length) assert.equal(bit, 4); }
+    });
+    const r = Object.assign(Object.create(X.Renderer.prototype), {
+      gl, quota: Infinity, fbo: { S: 'colour', SKey: 'mask' }, tex: {}, layerFormat: () => ({ separate: true }),
+      samples: () => msaa ? { f: 'samples' } : null,
+      sorted: () => ({ solid: [item], thin: [], mist: [], decal: [] }), surface() {}, fresh() {}, around() {},
+      shade(v, o) { this.mask = !!o.maskOnly; }, part() { log.push([to, this.mask, write]); },
+      take(from, dest, w, h, bit) { if (bit === 4) log.push(dest); }
+    });
+    for (const _ of r.layers([], {}, 32, 16, { to: 'S', key: true, split: true }));
+    assert.deepEqual(log, msaa ? [['samples', false, true], 'colour', ['samples', true, false], 'mask']
+      : [['colour', false, true], ['mask', true, false]]);
+    assert.ok(write, 'restore depth writes');
+  }
+  for (const shader of [X.FS_MAIN(false, undefined, false, 'mask'), X.FS_RING('ring', 'mask')]) {
+    assert.doesNotMatch(shader, /location=1/);
+    assert.match(shader, /o=oK;/);
+  }
 });
 
 test('compatibility keeps the full material and isolates only the failed effect', () => {
@@ -2101,7 +2178,7 @@ test('what is seen through the hollow of a ring is drawn before the side that is
       const a = chance() * TAU, o = [20 * Math.cos(a), 20 * Math.sin(a), z1 / 2 + (chance() - .5) * 8], to = [(chance() - .5) * 2 * r0, (chance() - .5) * 2 * r0, z1 * chance()], d = less(to, o).map(x => 2 * x), hits = []; for (let t = 0; t < F.length; t += 9) { const T = F.subarray(t, t + 9); if (!meets(T, o, d)) continue; const N = cross(T.slice(3, 6), T.slice(6, 9)), w = N[0] * d[0] + N[1] * d[1] + N[2] * d[2]; if (w < 0) hits.push([(N[0] * (T[0] - o[0]) + N[1] * (T[1] - o[1]) + N[2] * (T[2] - o[2])) / w, t]); }
       hits.sort((p, q) => q[0] - p[0]); for (let i = 1; i < hits.length; i++) if (hits[i - 1][0] - hits[i][0] > 1e-3) { both++; assert.ok(hits[i - 1][1] < hits[i][1], 'the farther one first'); } } }
   assert.ok(both > 200, `${both} rays meet both sides`);
-  /* the greater part of a large ring is drawn with the simple program; the rest lies nearer to the axis and so comes first, too */ const log = [], P = { ring: 'ring', bare: 'bare', mixed: 'mixed' }, r = Object.assign(Object.create(X.Renderer.prototype), { gl: card({ uniform2f: (k, ...v) => { if (k === 'uZone') log.push(v); } }), P, q: new Float32Array(20), u: new Proxy({}, { get: (_, k) => k }), use: p => log.push(p), dark: () => [[0, 0, 1, 1], 3], points: () => 1e6, inside: () => false, ringed() {}, mesh() {}, bind() {} }), it = { m: M4.id(), mat: { col: [1, 1, 1], metal: 1, rough: .2 }, alpha: .99, sway: [0, 9], veil: { box: [2, 5, 0, 1], tex: {} } };
+  /* the greater part of a large ring is drawn with the simple program; the rest lies nearer to the axis and so comes first, too */ const log = [], P = { ring: 'ring', bare: 'bare', mixed: 'mixed' }, r = Object.assign(Object.create(X.Renderer.prototype), { pass: { o: {} }, gl: card({ uniform2f: (k, ...v) => { if (k === 'uZone') log.push(v); } }), P, q: new Float32Array(20), u: new Proxy({}, { get: (_, k) => k }), use: p => log.push(p), dark: () => [[0, 0, 1, 1], 3], points: () => 1e6, inside: () => false, ringed() {}, mesh() {}, bind() {} }), it = { m: M4.id(), mat: { col: [1, 1, 1], metal: 1, rough: .2 }, alpha: .99, sway: [0, 9], veil: { box: [2, 5, 0, 1], tex: {} } };
   r.part(it, false, 0); assert.deepEqual(log, ['ring', [0, 9], 'bare', [9, 1e30]]); log.length = 0; r.points = () => 1e4; r.part(it, false, 0); assert.deepEqual(log, ['ring', [0, 1e30]], 'a small one at once'); log.length = 0; r.dark = () => [[0, 0, 1, 1], 0]; r.part(it, false, 0); assert.deepEqual(log, ['bare', [0, 1e30]]); log.length = 0; it.foes = [it]; r.part(it, false, 0); assert.equal(log[0], 'mixed');
 });
 
